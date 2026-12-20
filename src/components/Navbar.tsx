@@ -34,7 +34,7 @@ export default function Navbar() {
         <nav className="container-wide flex items-center justify-between">
           {/* Logo */}
           <a
-            href="#hero"
+            href="/#hero"
             className={`font-serif text-lg font-medium tracking-tight transition-colors duration-500 ${
               scrolled ? 'text-charcoal-900' : 'text-ivory-100'
             }`}
@@ -63,7 +63,7 @@ export default function Navbar() {
           {/* Desktop CTAs */}
           <div className="hidden items-center gap-3 lg:flex">
             <a
-              href="#masterclass"
+              href="/#masterclass"
               className={`link-underline text-xs font-medium uppercase tracking-[0.2em] transition-colors duration-500 ${
                 scrolled ? 'text-charcoal-600 hover:text-charcoal-900' : 'text-ivory-200 hover:text-white'
               }`}
@@ -153,7 +153,7 @@ export default function Navbar() {
   Book Brighton
 </button>
               <a
-                href="#masterclass"
+                href="/#masterclass"
                 onClick={() => setMenuOpen(false)}
                 className="btn-light"
               >

@@ -19,11 +19,12 @@ export type NavLink = {
 };
 
 export const navLinks: NavLink[] = [
-  { label: 'My Story', href: '#story' },
-  { label: 'The Masterclass', href: '#masterclass' },
-  { label: 'Work With Me', href: '#work-with-me' },
-  { label: 'Speaking', href: '#speaking' },
-  { label: 'Resources', href: '#resources' },
+  { label: 'My Story', href: '/#story' },
+  { label: 'The Masterclass', href: '/#masterclass' },
+  { label: 'Work With Me', href: '/#work-with-me' },
+  { label: 'Speaking', href: '/#speaking' },
+  { label: 'Foundation', href: '/foundation' },
+  { label: 'Resources', href: '/#resources' },
 ];
 
 export const heroRoles = [
@@ -115,48 +116,40 @@ export type Service = {
 export const services: Service[] = [
   {
     number: '01',
-    title: 'Grief Support & Bereavement Counseling',
-    description:
-      'Compassionate support for those navigating loss. Having lost both parents by fifteen, Brighton walks with you through the darkest valleys of grief toward healing and hope.',
-    icon: HeartHandshake,
-  },
-  {
-    number: '02',
     title: 'Life Coaching & Mentorship',
     description:
       'Practical, personal guidance to help you move from where you are to where you were created to be. One-on-one mentorship rooted in lived experience, not theory.',
     icon: Compass,
   },
   {
-    number: '03',
+    number: '02',
     title: 'Resilience Coaching',
     description:
       'Build the inner strength to face adversity without breaking. Brighton helps you develop the mindset and habits that turn hardship into a foundation for growth.',
     icon: Brain,
   },
   {
-    number: '04',
+    number: '03',
     title: 'Faith-Based Counseling',
     description:
       'Spiritually grounded counseling that addresses the whole person — mind, soul and spirit. For those seeking guidance at the intersection of faith and real life.',
     icon: Church,
   },
   {
-    number: '05',
+    number: '04',
     title: 'Youth & Young Adult Mentorship',
     description:
-      ' guidance for young people facing their own humble beginnings. Brighton helps the next generation see that where they start does not determine where they finish.',
+      'Guidance for young people facing their own humble beginnings. Brighton helps the next generation see that where they start does not determine where they finish.',
     icon: Users,
   },
   {
-    number: '06',
+    number: '05',
     title: 'Speaking & Workshops',
     description:
       'Keynote talks and interactive workshops for churches, schools, universities, companies and organisations. Brighton brings his story to your stage and leaves audiences changed.',
     icon: Mic,
   },
 ];
-
 export type Episode = {
   number: string;
   title: string;
@@ -209,11 +202,31 @@ export type SocialLink = {
 };
 
 export const socialLinks: SocialLink[] = [
-  { label: 'Instagram', href: '#', icon: Instagram },
-  { label: 'YouTube', href: '#', icon: Youtube },
-  { label: 'Facebook', href: '#', icon: Facebook },
-  { label: 'TikTok', href: '#', icon: Music2 },
-  { label: 'LinkedIn', href: '#', icon: Linkedin },
+  {
+    label: 'Instagram',
+    href: 'https://www.instagram.com/rimba_brighton/',
+    icon: Instagram,
+  },
+  {
+    label: 'YouTube',
+    href: 'https://www.youtube.com/channel/UC7vzTrwDrkC92SNIi0FhJIg',
+    icon: Youtube,
+  },
+  {
+    label: 'Facebook',
+    href: 'https://www.facebook.com/share/1EQ136DVcY/?mibextid=wwXIfr',
+    icon: Facebook,
+  },
+  {
+    label: 'TikTok',
+    href: '#',
+    icon: Music2,
+  },
+  {
+    label: 'LinkedIn',
+    href: 'https://www.linkedin.com/in/brighton-rimba-9449a3146/',
+    icon: Linkedin,
+  },
 ];
 
 export type AudienceType = {
