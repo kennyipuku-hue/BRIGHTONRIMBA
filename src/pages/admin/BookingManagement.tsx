@@ -1,24 +1,81 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import {
   Search,
   CalendarDays,
   Clock,
   CheckCircle2,
   CalendarCheck,
-    Eye,
+  Eye,
   X,
   MapPin,
   Users,
+  RefreshCw,
 } from 'lucide-react';
 
 type BookingStatus =
   | 'Pending'
+  | 'Under Review'
+  | 'Contacted'
   | 'Confirmed'
+  | 'Declined'
   | 'Completed'
-  | 'Cancelled';
+  | 'Cancelled'
+  | 'Archived';
+
+type ActionStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled';
+
+type DatabaseStatus =
+  | 'new'
+  | 'pending'
+  | 'under_review'
+  | 'contacted'
+  | 'confirmed'
+  | 'declined'
+  | 'completed'
+  | 'cancelled'
+  | 'archived';
+
+const statusLabels: Record<DatabaseStatus, BookingStatus> = {
+  new: 'Pending',
+  pending: 'Pending',
+  under_review: 'Under Review',
+  contacted: 'Contacted',
+  confirmed: 'Confirmed',
+  declined: 'Declined',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  archived: 'Archived',
+};
+
+const actionStatuses: Record<ActionStatus, DatabaseStatus> = {
+  Pending: 'pending',
+  Confirmed: 'confirmed',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+};
+
+interface BookingRow {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  organization: string | null;
+  event_name: string | null;
+  service_type: string | null;
+  event_type: string | null;
+  event_date: string | null;
+  event_location: string | null;
+  audience_size: string | null;
+  budget: string | null;
+  message: string | null;
+  created_at: string;
+  status: DatabaseStatus;
+  admin_notes: string | null;
+}
 
 interface BookingRequest {
-  id: number;
+  id: string;
   name: string;
   email: string;
   phone: string;
@@ -27,89 +84,165 @@ interface BookingRequest {
   eventType: string;
   eventDate: string;
   location: string;
-  audienceSize: number;
+  audienceSize: string;
+  budget: string;
   message: string;
   submittedDate: string;
   status: BookingStatus;
+  adminNotes: string;
 }
 
-const sampleBookings: BookingRequest[] = [
-  {
-    id: 1,
-    name: 'Alex Example',
-    email: 'alex@example.com',
-    phone: '',
-    organisation: 'Future Leaders Academy',
-    eventName: 'Youth Leadership Conference',
-    eventType: 'Keynote Speaking',
-    eventDate: '2027-01-15',
-    location: 'Cape Town',
-    audienceSize: 150,
-    message:
-      'We would like Brighton to deliver an inspirational keynote about resilience and overcoming challenges.',
-    submittedDate: '2026-12-15',
-    status: 'Pending',
-  },
-  {
-    id: 2,
-    name: 'Jordan Example',
-    email: 'jordan@example.com',
-    phone: '',
-    organisation: 'Rise Together Group',
-    eventName: 'Corporate Motivation Workshop',
-    eventType: 'Workshop',
-    eventDate: '2027-01-23',
-    location: 'Johannesburg',
-    audienceSize: 80,
-    message:
-      'We would like to organise a motivational workshop focused on leadership and personal growth.',
-    submittedDate: '2026-12-16',
-    status: 'Confirmed',
-  },
-  {
-    id: 3,
-    name: 'Taylor Example',
-    email: 'taylor@example.com',
-    phone: '',
-    organisation: 'Hope Community Centre',
-    eventName: 'Community Inspiration Event',
-    eventType: 'Motivational Speaking',
-    eventDate: '2026-12-12',
-    location: 'Cape Town',
-    audienceSize: 100,
-    message:
-      'A community event focused on hope, perseverance and overcoming difficult circumstances.',
-    submittedDate: '2026-12-01',
-    status: 'Completed',
-  },
-];
+const BOOKING_COLUMNS =
+  'id,full_name,email,phone,organization,event_name,service_type,event_type,event_date,event_location,audience_size,budget,message,created_at,status,admin_notes';
+
+function mapBooking(row: BookingRow): BookingRequest {
+  return {
+    id: row.id,
+    name: row.full_name,
+    email: row.email,
+    phone: row.phone ?? '',
+    organisation: row.organization || 'Not provided',
+    eventName: row.event_name || row.event_type || row.service_type || 'Booking request',
+    eventType: row.event_type || row.service_type || 'Not specified',
+    eventDate: row.event_date || 'Not scheduled',
+    location: row.event_location || 'Not provided',
+    audienceSize: row.audience_size || 'Not provided',
+    budget: row.budget || 'Not provided',
+    message: row.message || 'No additional requirements provided.',
+    submittedDate: new Date(row.created_at).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Africa/Johannesburg',
+    }),
+    status: statusLabels[row.status],
+    adminNotes: row.admin_notes ?? '',
+  };
+}
 
 export default function BookingManagement() {
-  const [bookings, setBookings] =
-  useState<BookingRequest[]>(sampleBookings);
-
+  const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [selectedBooking, setSelectedBooking] =
-  useState<BookingRequest | null>(null);
-  const updateBookingStatus = (
-  bookingId: number,
-  newStatus: BookingStatus
-) => {
-  setBookings((previousBookings) =>
-    previousBookings.map((booking) =>
-      booking.id === bookingId
-        ? { ...booking, status: newStatus }
-        : booking
-    )
-  );
+  const [selectedBooking, setSelectedBooking] = useState<BookingRequest | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+  const [notesDraft, setNotesDraft] = useState('');
+  const savingRef = useRef(false);
 
-  setSelectedBooking((previousBooking) =>
-    previousBooking && previousBooking.id === bookingId
-      ? { ...previousBooking, status: newStatus }
-      : previousBooking
-  );
-};
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadBookings = async () => {
+      setIsLoading(true);
+      setLoadError('');
+
+      try {
+        const rows: BookingRow[] = [];
+        const pageSize = 250;
+
+        // Retrieve every page instead of silently stopping at the API's
+        // default row limit. The current RLS policy restricts this read to admins.
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error } = await supabase
+            .from('booking_requests')
+            .select(BOOKING_COLUMNS)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(offset, offset + pageSize - 1);
+
+          if (cancelled) return;
+          if (error) throw error;
+
+          const page = (data ?? []) as BookingRow[];
+          rows.push(...page);
+          if (page.length < pageSize) break;
+        }
+
+        if (!cancelled) {
+          const mapped = rows.map(mapBooking);
+          setBookings(mapped);
+          setSelectedBooking((previous) =>
+            previous ? mapped.find((item) => item.id === previous.id) ?? null : null
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setBookings([]);
+          setSelectedBooking(null);
+          setLoadError('Unable to load bookings. Please check your connection and administrator permissions, then try again.');
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadBookings();
+    return () => { cancelled = true; };
+  }, [refreshVersion]);
+
+  const openBooking = (booking: BookingRequest) => {
+    setNotesDraft(booking.adminNotes);
+    setSaveError('');
+    setSaveMessage('');
+    setSelectedBooking(booking);
+  };
+
+  const updateBooking = async (
+    bookingId: string,
+    changes: { status?: DatabaseStatus; admin_notes?: string | null },
+    successMessage: string
+  ) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setIsSaving(true);
+    setSaveError('');
+    setSaveMessage('');
+
+    try {
+      const { data, error } = await supabase
+        .from('booking_requests')
+        .update(changes)
+        .eq('id', bookingId)
+        .select(BOOKING_COLUMNS)
+        .single();
+
+      if (error || !data) throw error ?? new Error('Booking not found.');
+
+      const updated = mapBooking(data as BookingRow);
+      setBookings((previous) =>
+        previous.map((booking) => booking.id === bookingId ? updated : booking)
+      );
+      setSelectedBooking((previous) =>
+        previous?.id === bookingId ? updated : previous
+      );
+      if ('admin_notes' in changes) setNotesDraft(updated.adminNotes);
+      setSaveMessage(successMessage);
+    } catch {
+      setSaveError('Unable to save this booking. No change was confirmed. Please try again.');
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
+  };
+
+  const updateBookingStatus = (bookingId: string, newStatus: ActionStatus) => {
+    void updateBooking(bookingId, { status: actionStatuses[newStatus] }, 'Booking status saved.');
+  };
+
+  const saveNotes = () => {
+    if (!selectedBooking) return;
+    const notes = notesDraft.trim();
+    if (notes.length > 5000) {
+      setSaveError('Internal notes must be 5,000 characters or fewer.');
+      return;
+    }
+    void updateBooking(selectedBooking.id, { admin_notes: notes || null }, 'Internal notes saved.');
+  };
 
   const filteredBookings = bookings.filter((booking) => {
     const search = searchTerm.trim().toLowerCase();
@@ -162,21 +295,41 @@ export default function BookingManagement() {
     Confirmed: 'bg-green-100 text-green-700',
     Completed: 'bg-blue-100 text-blue-700',
     Cancelled: 'bg-red-100 text-red-700',
+    'Under Review': 'bg-amber-100 text-amber-700',
+    Contacted: 'bg-blue-100 text-blue-700',
+    Declined: 'bg-red-100 text-red-700',
+    Archived: 'bg-charcoal-900/10 text-charcoal-900/60',
   };
 
   return (
-    <div>
+    <div aria-busy={isLoading}>
 
       {/* Page Heading */}
-      <div className="mb-8">
-        <h2 className="font-serif text-3xl sm:text-4xl">
-          Booking Management
-        </h2>
-
-        <p className="mt-2 text-sm text-charcoal-900/60">
-          Manage speaking engagements and booking requests.
-        </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="font-serif text-3xl sm:text-4xl">
+            Booking Management
+          </h2>
+          <p className="mt-2 text-sm text-charcoal-900/60">
+            Manage speaking engagements and booking requests.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isLoading || isSaving}
+          onClick={() => setRefreshVersion((previous) => previous + 1)}
+          className="inline-flex items-center gap-2 border border-charcoal-900/20 px-4 py-3 text-xs font-medium hover:bg-charcoal-900 hover:text-ivory-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RefreshCw className={isLoading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+          {isLoading ? 'Loading...' : 'Refresh'}
+        </button>
       </div>
+
+      {loadError && (
+        <p role="alert" className="mb-6 border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          {loadError}
+        </p>
+      )}
 
       {/* Statistics */}
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -193,7 +346,7 @@ export default function BookingManagement() {
             </p>
 
             <p className="mt-2 font-serif text-3xl">
-              {value}
+              {isLoading || loadError ? '—' : value}
             </p>
           </div>
         ))}
@@ -231,6 +384,10 @@ export default function BookingManagement() {
           <option value="Confirmed">Confirmed</option>
           <option value="Completed">Completed</option>
           <option value="Cancelled">Cancelled</option>
+          <option value="Under Review">Under Review</option>
+          <option value="Contacted">Contacted</option>
+          <option value="Declined">Declined</option>
+          <option value="Archived">Archived</option>
         </select>
 
       </div>
@@ -253,7 +410,7 @@ export default function BookingManagement() {
 
           <tbody>
 
-            {filteredBookings.map((booking) => (
+            {!isLoading && !loadError && filteredBookings.map((booking) => (
               <tr
                 key={booking.id}
                 className="border-b border-charcoal-900/10"
@@ -294,7 +451,7 @@ export default function BookingManagement() {
                 <td className="p-4">
                   <button
   type="button"
-  onClick={() => setSelectedBooking(booking)}
+  onClick={() => openBooking(booking)}
   className="flex items-center gap-2 border border-charcoal-900/20 px-3 py-2 text-xs transition-colors hover:bg-charcoal-900 hover:text-ivory-100"
 >
   <Eye className="h-4 w-4" />
@@ -305,13 +462,19 @@ export default function BookingManagement() {
               </tr>
             ))}
 
-            {filteredBookings.length === 0 && (
+            {(isLoading || loadError || filteredBookings.length === 0) && (
               <tr>
                 <td
                   colSpan={6}
                   className="p-10 text-center text-charcoal-900/50"
                 >
-                  No bookings match your search.
+                  {isLoading
+                    ? 'Loading booking requests...'
+                    : loadError
+                      ? 'Booking requests could not be loaded.'
+                      : bookings.length === 0
+                        ? 'No booking requests have been received yet.'
+                        : 'No bookings match your search.'}
                 </td>
               </tr>
             )}
@@ -321,15 +484,12 @@ export default function BookingManagement() {
         </table>
       </div>
 
-      <p className="mt-4 text-xs text-charcoal-900/50">
-        Demonstration records only. No real booking
-        requests are connected.
-      </p>
+
 {/* Booking Details Popup */}
 {selectedBooking && (
   <div
     className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-    onClick={() => setSelectedBooking(null)}
+    onClick={() => { if (!isSaving) setSelectedBooking(null); }}
   >
     <div
       role="dialog"
@@ -343,7 +503,8 @@ export default function BookingManagement() {
       <button
         type="button"
         aria-label="Close booking details"
-        onClick={() => setSelectedBooking(null)}
+        disabled={isSaving}
+        onClick={() => { if (!isSaving) setSelectedBooking(null); }}
         className="absolute right-5 top-5 text-charcoal-900/50 hover:text-charcoal-900"
       >
         <X className="h-6 w-6" />
@@ -416,7 +577,7 @@ export default function BookingManagement() {
           </p>
 
           <p className="mt-2 text-sm font-medium">
-            {selectedBooking.audienceSize} people
+            {selectedBooking.audienceSize}
           </p>
         </div>
 
@@ -492,6 +653,11 @@ export default function BookingManagement() {
           Event Requirements
         </h3>
 
+        {selectedBooking.budget !== 'Not provided' && (
+          <p className="mb-3 text-sm text-charcoal-900/70">
+            Budget: {selectedBooking.budget}
+          </p>
+        )}
         <div className="border border-charcoal-900/10 bg-ivory-100 p-5">
 
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-charcoal-900/80">
@@ -518,7 +684,7 @@ export default function BookingManagement() {
     {/* Mark as Pending */}
     <button
       type="button"
-      disabled={selectedBooking.status === 'Pending'}
+      disabled={isSaving || selectedBooking.status === 'Pending'}
       onClick={() =>
         updateBookingStatus(
           selectedBooking.id,
@@ -534,7 +700,7 @@ export default function BookingManagement() {
     {/* Confirm Booking */}
     <button
       type="button"
-      disabled={selectedBooking.status === 'Confirmed'}
+      disabled={isSaving || selectedBooking.status === 'Confirmed'}
       onClick={() =>
         updateBookingStatus(
           selectedBooking.id,
@@ -550,7 +716,7 @@ export default function BookingManagement() {
     {/* Mark as Completed */}
     <button
       type="button"
-      disabled={selectedBooking.status === 'Completed'}
+      disabled={isSaving || selectedBooking.status === 'Completed'}
       onClick={() =>
         updateBookingStatus(
           selectedBooking.id,
@@ -566,7 +732,7 @@ export default function BookingManagement() {
     {/* Cancel Booking */}
     <button
       type="button"
-      disabled={selectedBooking.status === 'Cancelled'}
+      disabled={isSaving || selectedBooking.status === 'Cancelled'}
       onClick={() => {
         const confirmed = window.confirm(
           'Are you sure you want to cancel this booking?'
@@ -604,16 +770,56 @@ export default function BookingManagement() {
   </div>
 
 </div>
-      {/* Development Notice */}
-      <p className="mb-6 text-xs text-charcoal-900/50">
-        Fictional demonstration record. No real
-        booking information is connected.
-      </p>
+      {/* Internal administrator notes (not shown to the requester) */}
+      <div className="mb-8 border-t border-charcoal-900/10 pt-6">
+        <h3 className="mb-3 font-serif text-2xl">Internal Notes</h3>
+        <label htmlFor="booking-admin-notes" className="mb-2 block text-sm text-charcoal-900/70">
+          Private notes for authorised administrators
+        </label>
+        <textarea
+          id="booking-admin-notes"
+          rows={4}
+          maxLength={5000}
+          value={notesDraft}
+          disabled={isSaving}
+          onChange={(event) => {
+            setNotesDraft(event.target.value);
+            setSaveMessage('');
+          }}
+          className="w-full border border-charcoal-900/20 bg-ivory-100 p-4 text-sm outline-none focus:border-earth-ochre"
+        />
+        <p className="mt-2 text-xs text-charcoal-900/50">
+          {notesDraft.length}/5000 characters
+        </p>
+        <button
+          type="button"
+          onClick={saveNotes}
+          disabled={isSaving || notesDraft.trim() === selectedBooking.adminNotes}
+          className="mt-4 inline-flex items-center gap-2 bg-charcoal-900 px-4 py-3 text-xs font-medium text-ivory-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {isSaving ? 'Saving...' : 'Save Notes'}
+        </button>
+      </div>
+
+      {saveError && (
+        <p role="alert" className="mb-4 border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {saveError}
+        </p>
+      )}
+      {saveMessage && (
+        <p role="status" className="mb-4 border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          {saveMessage}
+        </p>
+      )}
+
+      {isSaving && <p role="status" className="mb-4 text-sm">Saving changes...</p>}
 
       {/* Close Action */}
       <button
         type="button"
-        onClick={() => setSelectedBooking(null)}
+        onClick={() => { if (!isSaving) setSelectedBooking(null); }}
+        disabled={isSaving}
         className="w-full bg-charcoal-900 px-8 py-4 text-xs uppercase tracking-[0.2em] text-ivory-100"
       >
         Close Booking

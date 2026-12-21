@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
 import {
   LockKeyhole,
   Mail,
@@ -13,16 +15,76 @@ export default function AdminLogin() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+const navigate = useNavigate();
 
-  const handleLogin = (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
+  const handleLogin = async (
+  event: React.FormEvent<HTMLFormElement>
+) => {
+  event.preventDefault();
 
+  if (isSubmitting) return;
+
+  setMessage('');
+  setIsSubmitting(true);
+
+  let signedIn = false;
+  let authorized = false;
+
+  try {
+    // Authenticate with Supabase
+    const { data, error } =
+      await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+    if (error || !data.user || !data.session) {
+      setMessage(
+        'Unable to sign in. Please check your credentials.'
+      );
+      return;
+    }
+
+    signedIn = true;
+
+    // Verify administrator permissions
+    const { data: admin, error: adminError } =
+      await supabase
+        .from('admin_users')
+        .select('id, display_name, role, is_active')
+        .eq('id', data.user.id)
+        .eq('is_active', true)
+        .in('role', ['owner', 'admin'])
+        .maybeSingle();
+
+    if (adminError || !admin) {
+      setMessage(
+        'Access denied. You do not have administrator permissions.'
+      );
+      return;
+    }
+
+    authorized = true;
+
+    // Open the administrator dashboard
+    setPassword('');
+    navigate('/admin', { replace: true });
+
+  } catch {
     setMessage(
-      'Authentication is not connected yet. Please use the local dashboard preview.'
+      'Unable to connect. Please try again.'
     );
-  };
+  } finally {
+    if (signedIn && !authorized) {
+      await supabase.auth
+        .signOut({ scope: 'local' })
+        .catch(() => undefined);
+    }
+
+    setIsSubmitting(false);
+  }
+};
 
   if (!import.meta.env.DEV) {
     return null;
@@ -151,20 +213,21 @@ export default function AdminLogin() {
 
             {/* Login Button */}
             <button
-              type="submit"
-              className="flex w-full items-center justify-center gap-3 bg-charcoal-900 px-8 py-4 text-xs font-medium uppercase tracking-[0.2em] text-ivory-100 transition-colors hover:bg-charcoal-900/90"
-            >
-              Sign In
-              <ArrowRight className="h-4 w-4" />
-            </button>
+  type="submit"
+  disabled={isSubmitting}
+  className="flex w-full items-center justify-center gap-3 bg-charcoal-900 px-8 py-4 text-xs font-medium uppercase tracking-[0.2em] text-ivory-100 transition-colors hover:bg-charcoal-900/90 disabled:cursor-not-allowed disabled:opacity-50"
+>
+  {isSubmitting ? 'Signing In...' : 'Sign In'}
+
+  <ArrowRight className="h-4 w-4" />
+</button>
 
           </form>
 
           {/* Development Notice */}
           <p className="mt-6 text-center text-xs leading-relaxed text-charcoal-900/50">
-            Development preview only. Please use fictional
-            credentials. Authentication is not yet connected.
-          </p>
+  Restricted access. Authorised administrators only.
+</p>
 
         </div>
 

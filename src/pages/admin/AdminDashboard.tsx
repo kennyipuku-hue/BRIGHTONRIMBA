@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
 import StoryManagement from '@/pages/admin/StoryManagement';
 import PartnershipManagement from '@/pages/admin/PartnershipManagement';
 import BookingManagement from '@/pages/admin/BookingManagement';
@@ -16,6 +18,8 @@ import {
   X,
   ExternalLink,
   Users,
+    LogOut,
+
 } from 'lucide-react';
 
 const adminNavigation = [
@@ -38,6 +42,34 @@ const dashboardStats = [
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('Overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigate = useNavigate();
+
+const [isLoggingOut, setIsLoggingOut] = useState(false);
+const [logoutError, setLogoutError] = useState('');
+
+const handleLogout = async () => {
+  if (isLoggingOut) return;
+
+  setIsLoggingOut(true);
+  setLogoutError('');
+
+  try {
+    const { error } = await supabase.auth.signOut({
+      scope: 'local',
+    });
+
+    if (error) {
+      setLogoutError('Unable to sign out. Please try again.');
+      return;
+    }
+
+    navigate('/admin/login', { replace: true });
+  } catch {
+    setLogoutError('Unable to sign out. Please try again.');
+  } finally {
+    setIsLoggingOut(false);
+  }
+};
 
   if (!import.meta.env.DEV) {
     return null;
@@ -109,15 +141,33 @@ export default function AdminDashboard() {
         </nav>
 
         {/* Sidebar Footer */}
-        <div className="border-t border-white/10 p-4">
-          <a
-            href="/"
-            className="flex items-center gap-3 px-4 py-3 text-sm text-ivory-100/70 hover:text-white"
-          >
-            <ExternalLink className="h-4 w-4" />
-            View Website
-          </a>
-        </div>
+<div className="space-y-2 border-t border-white/10 p-4">
+
+  <a
+    href="/"
+    className="flex items-center gap-3 px-4 py-3 text-sm text-ivory-100/70 hover:text-white"
+  >
+    <ExternalLink className="h-4 w-4" />
+    View Website
+  </a>
+
+  <button
+    type="button"
+    onClick={handleLogout}
+    disabled={isLoggingOut}
+    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-ivory-100/70 transition-colors hover:bg-white/5 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    <LogOut className="h-4 w-4" />
+    {isLoggingOut ? 'Signing Out...' : 'Sign Out'}
+  </button>
+
+  {logoutError && (
+    <p role="alert" className="px-4 text-xs text-red-400">
+      {logoutError}
+    </p>
+  )}
+
+</div>
       </aside>
 
       {/* Main Dashboard */}

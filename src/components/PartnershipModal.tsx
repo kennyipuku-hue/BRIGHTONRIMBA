@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { X, ArrowRight, Handshake } from 'lucide-react';
 
 interface PartnershipModalProps {
@@ -11,22 +12,25 @@ export default function PartnershipModal({
   onClose,
 }: PartnershipModalProps) {
 
-  const partnershipTestingMode = import.meta.env.DEV;
-
   const [partnershipStatus, setPartnershipStatus] = useState<
     'idle' | 'success' | 'error'
   >('idle');
-
   const [partnershipError, setPartnershipError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const pendingRequest = useRef<{ id: string; fingerprint: string } | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-
+    if (!isOpen) {
+      setPartnershipStatus('idle');
+      setPartnershipError('');
+      return;
+    }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !submittingRef.current) {
         onClose();
       }
     };
@@ -38,81 +42,109 @@ export default function PartnershipModal({
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen, onClose]);
-const handlePartnershipSubmit = (
-  event: React.FormEvent<HTMLFormElement>
-) => {
-  event.preventDefault();
 
-  if (!partnershipTestingMode) return;
-
-  const form = event.currentTarget;
-  const formData = new FormData(form);
-
-  const name = String(formData.get('name') || '').trim();
-  const email = String(formData.get('email') || '').trim();
-  const organisation = String(formData.get('organisation') || '').trim();
-  const organisationType = String(formData.get('organisationType') || '');
-  const interests = formData.getAll('interests');
-  const message = String(formData.get('message') || '').trim();
-  const consent = formData.has('consent');
-
-  const showError = (message: string) => {
-    setPartnershipError(message);
-    setPartnershipStatus('error');
+  const handleClose = () => {
+    if (!submittingRef.current) onClose();
   };
 
-  if (!name) {
-    showError('Please enter your full name.');
-    return;
-  }
+  const handlePartnershipSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (submittingRef.current || partnershipStatus === 'success') return;
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showError('Please enter a valid email address.');
-    return;
-  }
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const getValue = (name: string) => String(formData.get(name) ?? '').trim();
+    const organisationTypes: Record<string, string> = {
+      school: 'School',
+      ngo: 'NGO',
+      church: 'Church',
+      company: 'Company',
+      individual: 'Individual',
+      other: 'Other',
+    };
 
-  if (!organisation) {
-    showError('Please enter your organisation name.');
-    return;
-  }
+    const fields = {
+      p_name: getValue('name'),
+      p_email: getValue('email').toLowerCase(),
+      p_phone: getValue('phone'),
+      p_organization: getValue('organisation'),
+      p_organization_type: organisationTypes[getValue('organisationType')] ?? '',
+      p_interests: formData.getAll('interests').map(String).filter(Boolean),
+      p_message: getValue('message'),
+      p_contact_consent: formData.has('consent'),
+      p_privacy_notice_version: '2026-12-21-v1',
+    };
 
-  if (!organisationType) {
-    showError('Please select your organisation type.');
-    return;
-  }
+    const showError = (message: string) => {
+      setPartnershipError(message);
+      setPartnershipStatus('error');
+    };
 
-  if (interests.length === 0) {
-    showError('Please select at least one partnership interest.');
-    return;
-  }
+    if (!fields.p_name) return showError('Please enter your full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.p_email)) {
+      return showError('Please enter a valid email address.');
+    }
+    if (!fields.p_organization) return showError('Please enter your organisation name.');
+    if (!fields.p_organization_type) return showError('Please select your organisation type.');
+    if (fields.p_interests.length === 0) return showError('Please select at least one partnership interest.');
+    if (!fields.p_message) return showError('Please tell us about your proposed partnership.');
+    if (fields.p_message.length > 2000) return showError('Your message must not exceed 2,000 characters.');
+    if (!fields.p_contact_consent) return showError('Please confirm your consent before continuing.');
 
-  if (!message) {
-    showError('Please tell us about your proposed partnership.');
-    return;
-  }
+    setPartnershipError('');
+    setPartnershipStatus('idle');
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
-  if (message.length > 2000) {
-    showError('Your message must not exceed 2,000 characters.');
-    return;
-  }
+    try {
+      // Reuse a request UUID for retries of the same form within this modal.
+      // No personal information is stored in browser localStorage.
+      const fingerprint = JSON.stringify(fields);
+      const previousRequest = pendingRequest.current;
+      const request =
+        previousRequest && previousRequest.fingerprint === fingerprint
+          ? previousRequest
+          : { id: crypto.randomUUID(), fingerprint };
+      pendingRequest.current = request;
 
-  if (!consent) {
-    showError('Please confirm your consent before continuing.');
-    return;
-  }
+      const { data: partnershipId, error } = await supabase.rpc(
+        'submit_partnership_request',
+        { ...fields, p_request_id: request.id }
+      );
 
-  setPartnershipError('');
-  setPartnershipStatus('success');
+      if (error || !partnershipId) {
+        const message = error?.message ?? '';
+        if (message.includes('Too many requests')) {
+          return showError('Too many partnership enquiries. Please try again later.');
+        }
+        if (message.includes('currently unavailable')) {
+          return showError('Partnership enquiries are currently unavailable. Please try again later.');
+        }
+        if (message.includes('Invalid partnership information')) {
+          return showError('Please check your enquiry details and try again.');
+        }
+        return showError('Unable to confirm that your enquiry was saved. Please try again.');
+      }
 
-  form.reset();
-};
+      pendingRequest.current = null;
+      form.reset();
+      setPartnershipStatus('success');
+    } catch {
+      showError('Unable to confirm that your enquiry was saved. Please try again.');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
 
   if (!isOpen) return null;
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         role="dialog"
@@ -124,8 +156,9 @@ const handlePartnershipSubmit = (
         {/* Close Button */}
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           aria-label="Close partnership form"
+          disabled={isSubmitting}
           className="absolute right-5 top-5 text-charcoal-900/60 transition-colors hover:text-charcoal-900"
         >
           <X className="h-6 w-6" />
@@ -161,13 +194,11 @@ const handlePartnershipSubmit = (
         <form
           className="space-y-6"
           onSubmit={handlePartnershipSubmit}
-noValidate
+          noValidate
         >
           {/* Form Fields Start */}
 
-          {/* Form Fields Start */}
-
-<fieldset disabled={!partnershipTestingMode} className="space-y-6">
+<fieldset disabled={isSubmitting || partnershipStatus === 'success'} className="space-y-6">
 
   {/* Personal Information */}
   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -184,6 +215,7 @@ noValidate
       <input
         id="partner-name"
         name="name"
+        maxLength={150}
         type="text"
         required
         placeholder="Your full name"
@@ -203,6 +235,7 @@ noValidate
       <input
         id="partner-email"
         name="email"
+        maxLength={254}
         type="email"
         required
         placeholder="Your email address"
@@ -222,6 +255,7 @@ noValidate
       <input
         id="partner-organisation"
         name="organisation"
+        maxLength={200}
         type="text"
         required
         placeholder="Organisation or individual"
@@ -241,6 +275,7 @@ noValidate
       <input
         id="partner-phone"
         name="phone"
+        maxLength={50}
         type="tel"
         placeholder="+27..."
         className="w-full border border-charcoal-900/20 bg-transparent px-4 py-3 text-sm outline-none focus:border-earth-ochre"
@@ -343,17 +378,16 @@ noValidate
     </span>
   </label>
 
+  <p className="text-xs leading-relaxed text-charcoal-900/60">
+    Your enquiry is stored in Supabase so authorised Foundation administrators
+    can review it and contact you about the proposed partnership. Please do not
+    include sensitive personal information about children or other individuals.
+  </p>
+
 </fieldset>
 
 {/* Form Fields End */}
     
-{partnershipTestingMode && (
-  <p className="text-sm text-charcoal-900/60">
-    Development testing only. Please use fictional
-    information. Nothing will be submitted or stored.
-  </p>
-)}
-
 {partnershipStatus === 'error' && (
   <div
     role="alert"
@@ -368,22 +402,26 @@ noValidate
     role="status"
     className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
   >
-    Test successful! Your partnership enquiry passed
-    validation. No information was submitted or stored.
+    Thank you. Your partnership enquiry has been received.
+    The Foundation team will review it and contact you.
   </div>
 )}
           {/* Submit Button */}
           
 <button
   type="submit"
-  disabled={!partnershipTestingMode}
+  disabled={isSubmitting || partnershipStatus === 'success'}
   className="flex w-full items-center justify-center gap-3 bg-charcoal-900 px-8 py-4 text-xs font-medium uppercase tracking-[0.2em] text-ivory-100 disabled:cursor-not-allowed disabled:opacity-60"
 >
-  {partnershipTestingMode
-    ? 'Test Partnership Enquiry'
-    : 'Enquiries Opening Soon'}
+  {isSubmitting
+    ? 'Sending Enquiry...'
+    : partnershipStatus === 'success'
+      ? 'Enquiry Received'
+      : 'Submit Partnership Enquiry'}
 
-  <ArrowRight className="h-4 w-4" />
+  {!isSubmitting && partnershipStatus !== 'success' && (
+    <ArrowRight className="h-4 w-4" />
+  )}
 </button>
         </form>
       </div>

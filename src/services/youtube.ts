@@ -1,3 +1,5 @@
+import { supabase } from '@/lib/supabase';
+
 export const YOUTUBE_CHANNEL_ID =
   'UC7vzTrwDrkC92SNIi0FhJIg';
 
@@ -16,6 +18,7 @@ export interface YouTubeVideo {
   commentCount: number | null;
   videoUrl: string;
   embedUrl: string;
+  featured?: boolean;
 }
 
 export type YouTubeSortOption =
@@ -34,112 +37,139 @@ export type YouTubeLoadingStatus =
   | 'loading'
   | 'success'
   | 'error';
-  // Demonstration videos for local development only
 
-export const demoYouTubeVideos: YouTubeVideo[] =
-  import.meta.env.DEV
-    ? [
-        {
-          id: 'demo-video-001',
-          title: 'Finding Hope After Loss',
-          description:
-            'A demonstration episode about resilience, hope and rebuilding your life after difficult circumstances.',
-          thumbnailUrl: '',
-          publishedAt: '2026-12-10T09:00:00Z',
-          duration: '42:15',
-          viewCount: 1250,
-          likeCount: 98,
-          commentCount: 24,
-          videoUrl: '',
-          embedUrl: '',
-        },
-        {
-          id: 'demo-video-002',
-          title: 'Beyond Your Circumstances',
-          description:
-            'A demonstration conversation about personal growth and overcoming limitations.',
-          thumbnailUrl: '',
-          publishedAt: '2026-12-15T09:00:00Z',
-          duration: '38:20',
-          viewCount: 3400,
-          likeCount: 215,
-          commentCount: 56,
-          videoUrl: '',
-          embedUrl: '',
-        },
-        {
-          id: 'demo-video-003',
-          title: 'The Power of Mentorship',
-          description:
-            'A demonstration episode about education, mentorship and creating opportunities.',
-          thumbnailUrl: '',
-          publishedAt: '2026-12-18T09:00:00Z',
-          duration: '45:10',
-          viewCount: 870,
-          likeCount: 67,
-          commentCount: 18,
-          videoUrl: '',
-          embedUrl: '',
-        },
-      ]
-    : [];
-    // YouTube video retrieval service
+// Retained for compatibility with any other existing imports.
+// Demo episodes are no longer used in either development or production.
+export const demoYouTubeVideos: YouTubeVideo[] = [];
 
-export async function fetchYouTubeVideos():
-  Promise<YouTubeVideosResponse> {
+type PodcastEpisodeRow = {
+  youtube_video_id: string | null;
+  title: string;
+  description: string;
+  thumbnail_url: string | null;
+  published_at: string | null;
+  episode_date: string | null;
+  duration_seconds: number | null;
+  view_count: number | string | null;
+  like_count: number | string | null;
+  comment_count: number | string | null;
+  is_embeddable: boolean;
+  featured: boolean;
+};
 
-  // Local development preview
-  if (import.meta.env.DEV) {
-
-    // Simulate a network request
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 800);
-    });
-
-    return {
-      videos: demoYouTubeVideos.map((video) => ({
-        ...video,
-      })),
-      totalResults: demoYouTubeVideos.length,
-      nextPageToken: null,
-    };
+function formatDuration(seconds: number | null): string {
+  if (
+    seconds === null ||
+    !Number.isSafeInteger(seconds) ||
+    seconds < 0
+  ) {
+    return '';
   }
 
-  // Live API integration will be configured later
-  throw new Error(
-    'YouTube integration is not configured yet.'
-  );
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  const paddedSeconds = String(remainder).padStart(2, '0');
+
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${paddedSeconds}`
+    : `${minutes}:${paddedSeconds}`;
 }
 
-// YouTube video sorting service
+function formatCount(value: number | string | null): number | null {
+  if (value === null || value === '') return null;
 
+  const count = Number(value);
+  return Number.isFinite(count) && count >= 0
+    ? Math.trunc(count)
+    : null;
+}
+
+function toYouTubeVideo(row: PodcastEpisodeRow): YouTubeVideo | null {
+  const id = row.youtube_video_id;
+
+  if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) {
+    return null;
+  }
+
+  const videoUrl = `https://www.youtube.com/watch?v=${id}`;
+
+  return {
+    id,
+    title: row.title,
+    description: row.description ?? '',
+    thumbnailUrl: row.thumbnail_url ?? '',
+    publishedAt: row.published_at ??
+      (row.episode_date ? `${row.episode_date}T00:00:00Z` : ''),
+    duration: formatDuration(row.duration_seconds),
+    viewCount: formatCount(row.view_count) ?? 0,
+    likeCount: formatCount(row.like_count),
+    commentCount: formatCount(row.comment_count),
+    videoUrl,
+    // If embedding is disabled, the existing card offers Watch on YouTube.
+    embedUrl: row.is_embeddable
+      ? `https://www.youtube-nocookie.com/embed/${id}`
+      : '',
+    featured: row.featured === true,
+  };
+}
+
+// Read the cached, verified public episodes. The browser never calls the
+// Google Data API or the secret-protected YouTube synchronization function.
+export async function fetchYouTubeVideos():
+  Promise<YouTubeVideosResponse> {
+  const { data, error } = await supabase
+    .from('podcast_episodes')
+    .select(
+      'youtube_video_id,title,description,thumbnail_url,published_at,episode_date,duration_seconds,view_count,like_count,comment_count,is_embeddable,featured'
+    )
+    .eq('status', 'published')
+    .eq('youtube_available', true)
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: true })
+    .limit(500);
+
+  if (error) {
+    // Don't expose internal database error messages to public visitors.
+    console.error('Unable to load public podcast episodes:', error.code);
+    throw new Error('Unable to load podcast episodes. Please try again.');
+  }
+
+  const rows = (data ?? []) as PodcastEpisodeRow[];
+  const videos = rows
+    .map(toYouTubeVideo)
+    .filter((video): video is YouTubeVideo => video !== null);
+
+  return {
+    videos,
+    totalResults: videos.length,
+    nextPageToken: null,
+  };
+}
+
+function dateValue(value: string): number {
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
+// Retain the hook's existing interface; the public site has no sort control.
 export function sortYouTubeVideos(
   videos: YouTubeVideo[],
   sortBy: YouTubeSortOption = 'latest'
 ): YouTubeVideo[] {
-
   const sortedVideos = [...videos];
 
   switch (sortBy) {
-
     case 'popular':
-      return sortedVideos.sort(
-        (a, b) => b.viewCount - a.viewCount
-      );
-
+      return sortedVideos.sort((a, b) => b.viewCount - a.viewCount);
     case 'oldest':
-      return sortedVideos.sort(
-        (a, b) =>
-          new Date(a.publishedAt).getTime() -
-          new Date(b.publishedAt).getTime()
+      return sortedVideos.sort((a, b) =>
+        dateValue(a.publishedAt) - dateValue(b.publishedAt)
       );
-
     case 'latest':
     default:
-      return sortedVideos.sort(
-        (a, b) =>
-          new Date(b.publishedAt).getTime() -
-          new Date(a.publishedAt).getTime()
+      return sortedVideos.sort((a, b) =>
+        dateValue(b.publishedAt) - dateValue(a.publishedAt)
       );
   }
 }

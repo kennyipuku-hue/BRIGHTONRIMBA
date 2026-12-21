@@ -1,5 +1,4 @@
 import {
-  Mic,
   Eye,
   ThumbsUp,
   MessageCircle,
@@ -84,15 +83,12 @@ const formatNumber = (value: number) => {
 
         ) : (
 
-          <div className="flex h-full w-full flex-col items-center justify-center gap-4 px-6 text-center">
-
-            <Mic className="h-12 w-12 text-earth-ochre" />
-
-            <span className="text-xs uppercase tracking-widest text-ivory-100/70">
-              The Orphan's Masterclass
-            </span>
-
-          </div>
+          <img
+  src="/podcast-cover.jpeg"
+  alt="The Orphan's Masterclass Podcast"
+  loading="lazy"
+  className="h-full w-full object-cover object-center transition-transform duration-500 hover:scale-105"
+/>
 
                 )}
 

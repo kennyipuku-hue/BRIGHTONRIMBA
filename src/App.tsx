@@ -18,9 +18,11 @@ import NewsletterSection from '@/components/NewsletterSection';
 import FinalCTA from '@/components/FinalCTA';
 import Footer from '@/components/Footer';
 import CookieBanner from '@/components/CookieBanner';
+import YouTubeSubscribeModal from '@/components/YouTubeSubscribeModal';
 import FoundationPage from '@/pages/FoundationPage';
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import AdminLogin from '@/pages/admin/AdminLogin';
+import RequireAdmin from '@/components/RequireAdmin';
 
 const MAINTENANCE_MODE = false;
 
@@ -74,6 +76,9 @@ function HomePage() {
       <RiseSection />
       <NewsletterSection />
       <FinalCTA />
+
+      {/* YouTube Subscription Popup */}
+      <YouTubeSubscribeModal />
     </>
   );
 }
@@ -94,7 +99,14 @@ if (
 
   return (
     <Routes>
-      <Route path="/admin" element={<AdminDashboard />} />
+      <Route
+  path="/admin"
+  element={
+    <RequireAdmin>
+      <AdminDashboard />
+    </RequireAdmin>
+  }
+/>
 <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

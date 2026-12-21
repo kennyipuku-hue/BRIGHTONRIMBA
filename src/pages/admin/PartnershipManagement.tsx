@@ -1,22 +1,82 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import {
   Search,
   Handshake,
   Mail,
   MessageSquare,
   CheckCircle2,
-Eye,
+  Eye,
   X,
+  RefreshCw,
 } from 'lucide-react';
 
 type PartnershipStatus =
+  | 'New'
+  | 'Pending'
+  | 'Under Review'
+  | 'In Discussion'
+  | 'Confirmed'
+  | 'Declined'
+  | 'Active'
+  | 'Completed'
+  | 'Archived';
+
+type DatabaseStatus =
+  | 'new'
+  | 'pending'
+  | 'under_review'
+  | 'contacted'
+  | 'accepted'
+  | 'declined'
+  | 'active'
+  | 'completed'
+  | 'archived';
+
+type ActionStatus =
   | 'New'
   | 'In Discussion'
   | 'Confirmed'
   | 'Declined';
 
+const statusLabels: Record<DatabaseStatus, PartnershipStatus> = {
+  'new': 'New',
+  'pending': 'Pending',
+  'under_review': 'Under Review',
+  'contacted': 'In Discussion',
+  'accepted': 'Confirmed',
+  'declined': 'Declined',
+  'active': 'Active',
+  'completed': 'Completed',
+  'archived': 'Archived',
+};
+
+const actionStatuses: Record<ActionStatus, DatabaseStatus> = {
+  'New': 'new',
+  'In Discussion': 'contacted',
+  'Confirmed': 'accepted',
+  'Declined': 'declined',
+};
+
+interface DatabaseRow {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  organization: string;
+  organization_type: string;
+  interests: string[];
+  message: string;
+  contact_consent: boolean;
+  privacy_notice_version: string;
+  consent_at: string;
+  created_at: string;
+  status: DatabaseStatus;
+  admin_notes: string | null;
+}
+
 interface PartnershipEnquiry {
-  id: number;
+  id: string;
   name: string;
   email: string;
   phone: string;
@@ -27,80 +87,162 @@ interface PartnershipEnquiry {
   date: string;
   status: PartnershipStatus;
   consent: boolean;
+  consentVersion: string;
+  consentDate: string;
+  adminNotes: string;
 }
 
-const samplePartnerships: PartnershipEnquiry[] = [
-  {
-    id: 1,
-    name: 'Alex Example',
-    email: 'alex@example.com',
-    phone: '',
-    organisation: 'Hope Community Centre',
-    organisationType: 'NGO',
-    interests: ['Workshop or mentorship'],
-    message:
-      'We would like to collaborate with the Foundation to organise mentorship workshops for young people.',
-    date: '2026-12-15',
-    status: 'New',
-    consent: true,
-  },
-  {
-    id: 2,
-    name: 'Jordan Example',
-    email: 'jordan@example.com',
-    phone: '',
-    organisation: 'Future Leaders Academy',
-    organisationType: 'School',
-    interests: ['Speaking engagement'],
-    message:
-      'We would like to invite Brighton to speak at our upcoming student leadership event.',
-    date: '2026-12-16',
-    status: 'In Discussion',
-    consent: true,
-  },
-  {
-    id: 3,
-    name: 'Taylor Example',
-    email: 'taylor@example.com',
-    phone: '',
-    organisation: 'Rise Together Group',
-    organisationType: 'Company',
-    interests: ['Collaborative project'],
-    message:
-      'We are interested in developing a community project together with the Foundation.',
-    date: '2026-12-17',
-    status: 'Confirmed',
-    consent: true,
-  },
-];
+const COLUMNS = 'id,full_name,email,phone,organization,organization_type,interests,message,contact_consent,privacy_notice_version,consent_at,created_at,status,admin_notes';
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Africa/Johannesburg',
+  });
+}
+
+function mapRow(row: DatabaseRow): PartnershipEnquiry {
+  return {
+    id: row.id,
+    name: row.full_name,
+    email: row.email,
+    phone: row.phone ?? '',
+    organisation: row.organization,
+    organisationType: row.organization_type,
+    interests: row.interests,
+    message: row.message,
+    date: formatDate(row.created_at),
+    status: statusLabels[row.status],
+    consent: row.contact_consent,
+    consentVersion: row.privacy_notice_version,
+    consentDate: formatDate(row.consent_at),
+    adminNotes: row.admin_notes ?? '',
+  };
+}
 
 export default function PartnershipManagement() {
-  const [partnerships, setPartnerships] =
-  useState<PartnershipEnquiry[]>(samplePartnerships);
-
+  const [partnerships, setPartnerships] = useState<PartnershipEnquiry[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [selectedPartnership, setSelectedPartnership] =
-  useState<PartnershipEnquiry | null>(null);
-  const updatePartnershipStatus = (
-  partnershipId: number,
-  newStatus: PartnershipStatus
-) => {
-  setPartnerships((previousPartnerships) =>
-    previousPartnerships.map((partnership) =>
-      partnership.id === partnershipId
-        ? { ...partnership, status: newStatus }
-        : partnership
-    )
-  );
+  const [selectedPartnership, setSelectedPartnership] = useState<PartnershipEnquiry | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [notesDraft, setNotesDraft] = useState('');
+  const savingRef = useRef(false);
 
-  setSelectedPartnership((previousPartnership) =>
-    previousPartnership &&
-    previousPartnership.id === partnershipId
-      ? { ...previousPartnership, status: newStatus }
-      : previousPartnership
-  );
-};
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadRecords = async () => {
+      setIsLoading(true);
+      setLoadError('');
+
+      try {
+        const rows: DatabaseRow[] = [];
+        const pageSize = 250;
+
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error } = await supabase
+            .from('partnership_requests')
+            .select(COLUMNS)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(offset, offset + pageSize - 1);
+
+          if (cancelled) return;
+          if (error) throw error;
+
+          const page = (data ?? []) as DatabaseRow[];
+          rows.push(...page);
+          if (page.length < pageSize) break;
+        }
+
+        if (!cancelled) {
+          const mapped = rows.map(mapRow);
+          setPartnerships(mapped);
+          setSelectedPartnership((previous) =>
+            previous ? mapped.find((item) => item.id === previous.id) ?? null : null
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setPartnerships([]);
+          setSelectedPartnership(null);
+          setLoadError('Unable to load partnership enquiries. Check your connection and permissions, then try again.');
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadRecords();
+    return () => { cancelled = true; };
+  }, [refreshVersion]);
+
+  const openPartnership = (partnership: PartnershipEnquiry) => {
+    setNotesDraft(partnership.adminNotes);
+    setSaveError('');
+    setSaveMessage('');
+    setSelectedPartnership(partnership);
+  };
+
+  const updateRecord = async (
+    id: string,
+    changes: { status?: DatabaseStatus; admin_notes?: string | null },
+    successMessage: string
+  ) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setIsSaving(true);
+    setSaveError('');
+    setSaveMessage('');
+
+    try {
+      const { data, error } = await supabase
+        .from('partnership_requests')
+        .update(changes)
+        .eq('id', id)
+        .select(COLUMNS)
+        .single();
+
+      if (error || !data) throw error ?? new Error('Record not found.');
+      const updated = mapRow(data as DatabaseRow);
+
+      setPartnerships((previous) =>
+        previous.map((item) => item.id === id ? updated : item)
+      );
+      setSelectedPartnership((previous) =>
+        previous?.id === id ? updated : previous
+      );
+      if ('admin_notes' in changes) setNotesDraft(updated.adminNotes);
+      setSaveMessage(successMessage);
+    } catch {
+      setSaveError('Unable to confirm that the changes were saved. Refresh the list and try again.');
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
+  };
+
+  const updatePartnershipStatus = (id: string, newStatus: ActionStatus) => {
+    void updateRecord(id, { status: actionStatuses[newStatus] }, 'Partnership status saved.');
+  };
+
+  const saveNotes = () => {
+    if (!selectedPartnership) return;
+    const notes = notesDraft.trim();
+    if (notes.length > 5000) {
+      setSaveError('Internal notes must be 5,000 characters or fewer.');
+      return;
+    }
+    void updateRecord(selectedPartnership.id, { admin_notes: notes || null }, 'Internal notes saved.');
+  };
 
   const filteredPartnerships = partnerships.filter(
     (partnership) => {
@@ -149,25 +291,44 @@ export default function PartnershipManagement() {
   ];
 
   const statusStyles: Record<PartnershipStatus, string> = {
-    New: 'bg-amber-100 text-amber-700',
-    'In Discussion': 'bg-blue-100 text-blue-700',
-    Confirmed: 'bg-green-100 text-green-700',
-    Declined: 'bg-red-100 text-red-700',
+  'New': 'bg-amber-100 text-amber-700',
+  'Pending': 'bg-amber-100 text-amber-700',
+  'Under Review': 'bg-amber-100 text-amber-700',
+  'In Discussion': 'bg-blue-100 text-blue-700',
+  'Confirmed': 'bg-green-100 text-green-700',
+  'Declined': 'bg-red-100 text-red-700',
+  'Active': 'bg-green-100 text-green-700',
+  'Completed': 'bg-blue-100 text-blue-700',
+  'Archived': 'bg-charcoal-900/10 text-charcoal-900/60',
   };
 
   return (
-    <div>
+    <div aria-busy={isLoading}>
 
       {/* Page Heading */}
-      <div className="mb-8">
-        <h2 className="font-serif text-3xl sm:text-4xl">
-          Partnership Management
-        </h2>
-
-        <p className="mt-2 text-sm text-charcoal-900/60">
-          Review and manage Foundation partnership enquiries.
-        </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="font-serif text-3xl sm:text-4xl">Partnership Management</h2>
+          <p className="mt-2 text-sm text-charcoal-900/60">
+            Review and manage Foundation partnership enquiries.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isLoading || isSaving}
+          onClick={() => setRefreshVersion((previous) => previous + 1)}
+          className="inline-flex items-center gap-2 border border-charcoal-900/20 px-4 py-3 text-xs font-medium hover:bg-charcoal-900 hover:text-ivory-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RefreshCw className={isLoading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+          {isLoading ? 'Loading...' : 'Refresh'}
+        </button>
       </div>
+
+      {loadError && (
+        <p role="alert" className="mb-6 border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          {loadError}
+        </p>
+      )}
 
       {/* Statistics */}
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -183,7 +344,7 @@ export default function PartnershipManagement() {
             </p>
 
             <p className="mt-2 font-serif text-3xl">
-              {value}
+              {isLoading || loadError ? '—' : value}
             </p>
           </div>
         ))}
@@ -220,6 +381,11 @@ export default function PartnershipManagement() {
           <option value="In Discussion">In Discussion</option>
           <option value="Confirmed">Confirmed</option>
           <option value="Declined">Declined</option>
+          <option value="Pending">Pending</option>
+          <option value="Under Review">Under Review</option>
+          <option value="Active">Active</option>
+          <option value="Completed">Completed</option>
+          <option value="Archived">Archived</option>
         </select>
 
       </div>
@@ -241,7 +407,7 @@ export default function PartnershipManagement() {
           </thead>
 
           <tbody>
-            {filteredPartnerships.map((partnership) => (
+            {!isLoading && !loadError && filteredPartnerships.map((partnership) => (
               <tr
                 key={partnership.id}
                 className="border-b border-charcoal-900/10"
@@ -275,7 +441,7 @@ export default function PartnershipManagement() {
                 <td className="p-4">
                   <button
   type="button"
-  onClick={() => setSelectedPartnership(partnership)}
+  onClick={() => openPartnership(partnership)}
   className="flex items-center gap-2 border border-charcoal-900/20 px-3 py-2 text-xs transition-colors hover:bg-charcoal-900 hover:text-ivory-100"
 >
   <Eye className="h-4 w-4" />
@@ -285,13 +451,19 @@ export default function PartnershipManagement() {
               </tr>
             ))}
 
-            {filteredPartnerships.length === 0 && (
+            {(isLoading || !!loadError || filteredPartnerships.length === 0) && (
               <tr>
                 <td
                   colSpan={6}
                   className="p-10 text-center text-charcoal-900/50"
                 >
-                  No partnerships match your search.
+                  {isLoading
+                    ? 'Loading partnerships...'
+                    : loadError
+                      ? 'Records could not be loaded.'
+                      : partnerships.length === 0
+                        ? 'No partnership enquiries have been received yet.'
+                        : 'No partnerships match your search.'}
                 </td>
               </tr>
             )}
@@ -300,15 +472,12 @@ export default function PartnershipManagement() {
         </table>
       </div>
 
-      <p className="mt-4 text-xs text-charcoal-900/50">
-        Demonstration records only. No real partnership
-        enquiries are connected.
-      </p>
+
 {/* Partnership Details Popup */}
 {selectedPartnership && (
   <div
     className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-    onClick={() => setSelectedPartnership(null)}
+    onClick={() => { if (!isSaving) setSelectedPartnership(null); }}
   >
     <div
       role="dialog"
@@ -322,7 +491,8 @@ export default function PartnershipManagement() {
       <button
         type="button"
         aria-label="Close partnership details"
-        onClick={() => setSelectedPartnership(null)}
+        disabled={isSaving}
+        onClick={() => { if (!isSaving) setSelectedPartnership(null); }}
         className="absolute right-5 top-5 text-charcoal-900/50 hover:text-charcoal-900"
       >
         <X className="h-6 w-6" />
@@ -464,6 +634,9 @@ export default function PartnershipManagement() {
           the purposes of this partnership enquiry.
         </p>
 
+        <p className="mt-3 text-xs text-charcoal-900/60">
+          Contact acknowledgement: {selectedPartnership.consentDate} · {selectedPartnership.consentVersion}
+        </p>
       </div>
 
 {/* Partnership Management Actions */}
@@ -483,7 +656,7 @@ export default function PartnershipManagement() {
     {/* Mark as New */}
     <button
       type="button"
-      disabled={selectedPartnership.status === 'New'}
+      disabled={isSaving || selectedPartnership.status === 'New'}
       onClick={() =>
         updatePartnershipStatus(
           selectedPartnership.id,
@@ -499,9 +672,7 @@ export default function PartnershipManagement() {
     {/* In Discussion */}
     <button
       type="button"
-      disabled={
-        selectedPartnership.status === 'In Discussion'
-      }
+      disabled={isSaving || selectedPartnership.status === 'In Discussion'}
       onClick={() =>
         updatePartnershipStatus(
           selectedPartnership.id,
@@ -517,9 +688,7 @@ export default function PartnershipManagement() {
     {/* Confirm Partnership */}
     <button
       type="button"
-      disabled={
-        selectedPartnership.status === 'Confirmed'
-      }
+      disabled={isSaving || selectedPartnership.status === 'Confirmed'}
       onClick={() =>
         updatePartnershipStatus(
           selectedPartnership.id,
@@ -535,9 +704,7 @@ export default function PartnershipManagement() {
     {/* Decline Partnership */}
     <button
       type="button"
-      disabled={
-        selectedPartnership.status === 'Declined'
-      }
+      disabled={isSaving || selectedPartnership.status === 'Declined'}
       onClick={() =>
         updatePartnershipStatus(
           selectedPartnership.id,
@@ -569,16 +736,53 @@ export default function PartnershipManagement() {
   </div>
 
 </div>
-      {/* Development Notice */}
-      <p className="mb-6 text-xs text-charcoal-900/50">
-        Fictional demonstration record. No real
-        partnership information is connected.
-      </p>
+      <div className="mb-8 border-t border-charcoal-900/10 pt-6">
+        <h3 className="mb-3 font-serif text-2xl">Internal Notes</h3>
+        <label htmlFor="partnership-admin-notes" className="mb-2 block text-sm text-charcoal-900/70">
+          Private notes for authorised administrators. Avoid unnecessary personal details.
+        </label>
+        <textarea
+          id="partnership-admin-notes"
+          rows={4}
+          maxLength={5000}
+          value={notesDraft}
+          disabled={isSaving}
+          onChange={(event) => {
+            setNotesDraft(event.target.value);
+            setSaveMessage('');
+          }}
+          className="w-full border border-charcoal-900/20 bg-ivory-100 p-4 text-sm outline-none focus:border-earth-ochre"
+        />
+        <p className="mt-2 text-xs text-charcoal-900/50">{notesDraft.length}/5000 characters</p>
+        <button
+          type="button"
+          onClick={saveNotes}
+          disabled={isSaving || notesDraft.trim() === selectedPartnership.adminNotes}
+          className="mt-4 inline-flex items-center gap-2 bg-charcoal-900 px-4 py-3 text-xs text-ivory-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {isSaving ? 'Saving...' : 'Save Notes'}
+        </button>
+      </div>
+
+      {saveError && (
+        <p role="alert" className="mb-4 border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {saveError}
+        </p>
+      )}
+      {saveMessage && (
+        <p role="status" className="mb-4 border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          {saveMessage}
+        </p>
+      )}
+      {isSaving && <p role="status" className="mb-4 text-sm">Saving changes...</p>}
+
 
       {/* Close Action */}
       <button
         type="button"
-        onClick={() => setSelectedPartnership(null)}
+        onClick={() => { if (!isSaving) setSelectedPartnership(null); }}
+        disabled={isSaving}
         className="w-full bg-charcoal-900 px-8 py-4 text-xs uppercase tracking-[0.2em] text-ivory-100"
       >
         Close Enquiry
