@@ -93,9 +93,7 @@ if (
   location.pathname === '/admin' ||
   location.pathname.startsWith('/admin/')
 ) {
-  if (!import.meta.env.DEV) {
-    return <Navigate to="/" replace />;
-  }
+  
 
   return (
     <Routes>
