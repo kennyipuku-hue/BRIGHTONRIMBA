@@ -15,7 +15,7 @@ export default function AboutSection() {
   sublabel="Chemical Engineer & Pastor"
   aspect="portrait"
   dark
-  image="/brighton-portrait.png"
+  image="/meet-brighton.jpg"
 />
           </Reveal>
 

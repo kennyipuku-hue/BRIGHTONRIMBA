@@ -3,7 +3,8 @@ import { riseLines } from '@/data/content';
 
 export default function RiseSection() {
   return (
-    <section className="relative bg-charcoal-950 bg-grain py-24 md:py-32 lg:py-40 overflow-hidden">
+    <section className="relative bg-charcoal-950 bg-grain py-16 md:py-24 lg:py-28 overflow-hidden">
+
       {/* Faint radial glow */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -14,23 +15,30 @@ export default function RiseSection() {
       />
 
       <div className="container-wide relative z-10">
+
         {/* Eyebrow */}
-        <Reveal className="mb-16 md:mb-20 text-center">
-          <p className="eyebrow text-accent/80">The Rise</p>
+        <Reveal className="mb-8 md:mb-12 text-center">
+          <p className="eyebrow text-accent/80">
+            The Rise
+          </p>
         </Reveal>
 
         {/* Manifesto lines */}
-        <div className="mx-auto max-w-4xl space-y-2 md:space-y-3">
+        <div className="mx-auto max-w-4xl space-y-3 md:space-y-4">
+
           {riseLines.map((line, i) => {
             const isFinal = i === riseLines.length - 1;
 
             return (
-              <Reveal key={line.text} delay={((i % 4) + 1) as 1 | 2 | 3 | 4}>
+              <Reveal
+                key={line.text}
+                delay={((i % 4) + 1) as 1 | 2 | 3 | 4}
+              >
                 <p
-                  className={`text-center font-serif font-light leading-tight transition-all duration-700 ${
+                  className={`text-center font-serif font-light leading-snug transition-all duration-700 ${
                     isFinal
-                      ? 'text-[clamp(3rem,8vw,6rem)] italic text-accent'
-                      : 'text-[clamp(1.75rem,4.5vw,3.5rem)] text-ivory-200'
+                      ? 'mt-4 text-3xl sm:text-4xl lg:text-5xl italic text-accent'
+                      : 'text-lg sm:text-xl md:text-2xl lg:text-3xl text-ivory-200'
                   }`}
                 >
                   {line.text}
@@ -38,25 +46,38 @@ export default function RiseSection() {
               </Reveal>
             );
           })}
+
         </div>
 
         {/* Closing statement */}
-        <Reveal className="mt-16 md:mt-24" delay={2}>
+        <Reveal className="mt-12 md:mt-16" delay={2}>
+
           <div className="mx-auto max-w-2xl text-center">
-            <div className="mb-8 flex items-center justify-center gap-4">
+
+            <div className="mb-6 flex items-center justify-center gap-4">
+
               <div className="h-px w-12 bg-accent/40" />
+
               <span className="text-xs uppercase tracking-[0.3em] text-accent">
                 The Truth
               </span>
+
               <div className="h-px w-12 bg-accent/40" />
+
             </div>
-            <p className="font-serif text-4xl font-light text-ivory-50 md:text-5xl lg:text-6xl text-balance">
+
+            <p className="font-serif text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-light leading-snug text-ivory-50 text-balance">
               If I can rise,
               <br />
-              <span className="italic text-accent">so can you.</span>
+              <span className="italic text-accent">
+                so can you.
+              </span>
             </p>
+
           </div>
+
         </Reveal>
+
       </div>
     </section>
   );

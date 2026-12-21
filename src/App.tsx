@@ -1,3 +1,9 @@
+import {
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from 'react-router-dom';
 import Navbar from '@/components/Navbar';
 import Hero from '@/components/Hero';
 import NumberStory from '@/components/NumberStory';
@@ -12,6 +18,11 @@ import NewsletterSection from '@/components/NewsletterSection';
 import FinalCTA from '@/components/FinalCTA';
 import Footer from '@/components/Footer';
 import CookieBanner from '@/components/CookieBanner';
+import YouTubeSubscribeModal from '@/components/YouTubeSubscribeModal';
+import FoundationPage from '@/pages/FoundationPage';
+import AdminDashboard from '@/pages/admin/AdminDashboard';
+import AdminLogin from '@/pages/admin/AdminLogin';
+import RequireAdmin from '@/components/RequireAdmin';
 
 const MAINTENANCE_MODE = false;
 
@@ -51,32 +62,73 @@ function MaintenancePage() {
   );
 }
 
+function HomePage() {
+  return (
+    <>
+      <Hero />
+      <NumberStory />
+      <StoryTimeline />
+      <AboutSection />
+      <PodcastSection />
+      <ServicesSection />
+      <SpeakingSection />
+      <IdentitySection />
+      <RiseSection />
+      <NewsletterSection />
+      <FinalCTA />
+
+      {/* YouTube Subscription Popup */}
+      <YouTubeSubscribeModal />
+    </>
+  );
+}
+
+
 export default function App() {
+  const location = useLocation();
   if (MAINTENANCE_MODE) {
     return <MaintenancePage />;
   }
+if (
+  location.pathname === '/admin' ||
+  location.pathname.startsWith('/admin/')
+) {
+  if (!import.meta.env.DEV) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
+    <Routes>
+      <Route
+  path="/admin"
+  element={
+    <RequireAdmin>
+      <AdminDashboard />
+    </RequireAdmin>
+  }
+/>
+<Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="*" element={<Navigate to="/admin" replace />} />
+    </Routes>
+  );
+}
+  return (
     <div className="min-h-screen bg-ivory-50 font-sans text-charcoal-900">
+
       <Navbar />
 
       <main>
-        <Hero />
-        <NumberStory />
-        <StoryTimeline />
-        <AboutSection />
-        <PodcastSection />
-        <ServicesSection />
-        <SpeakingSection />
-        <IdentitySection />
-        <RiseSection />
-        <NewsletterSection />
-        <FinalCTA />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/foundation" element={<FoundationPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
       <Footer />
 
       <CookieBanner />
+
     </div>
   );
 }

@@ -15,10 +15,17 @@ export default function Hero() {
       {/* Background image */}
 <div className="absolute inset-0">
   <img
-    src="/background.png"
-    alt="Brighton Rimba"
-    className="h-full w-full object-cover"
+    src="/brighton-hero.png"
+    alt="Brighton Rimba — From humble beginnings to purpose"
+    className="h-full w-full object-cover object-[75%_center] lg:object-center"
+    fetchPriority="high"
   />
+
+  {/* Gradient for text readability */}
+  <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-transparent" />
+
+  {/* Subtle bottom gradient */}
+  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
 </div>
     
 

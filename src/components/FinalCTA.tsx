@@ -36,14 +36,14 @@ export default function FinalCTA() {
         </Reveal>
 
         <Reveal delay={1}>
-          <h2 className="mx-auto max-w-4xl font-serif text-mega font-light leading-[0.9] text-ivory-50 text-balance">
-            What are you
-            <br />
-            going to do
-            <br />
-            <span className="italic text-accent">with what you've been through?</span>
-          </h2>
-        </Reveal>
+  <h2 className="mx-auto max-w-4xl font-serif text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-light leading-snug text-ivory-50 text-balance">
+    What are you going to do
+    <br />
+    <span className="italic text-accent">
+      with what you've been through?
+    </span>
+  </h2>
+</Reveal>
 
         <Reveal delay={3}>
           <div className="mt-16 flex flex-col gap-4 sm:flex-row sm:justify-center">

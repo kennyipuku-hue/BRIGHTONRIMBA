@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import Reveal from '@/components/Reveal';
 import Portrait from '@/components/Portrait';
@@ -24,6 +25,12 @@ const pointIcons = [
   Wrench,
 ];
 
+const storyImages = [
+  '/story-beginnings.jpg',
+  '/story-mother.jpg',
+  '/story-breadwinner.jpg',
+];
+
 export default function StoryTimeline() {
   const [showMore, setShowMore] = useState(false);
 
@@ -34,15 +41,16 @@ export default function StoryTimeline() {
   return (
     <section
       id="story"
-      className="relative bg-ivory-50 py-24 md:py-32 lg:py-40"
+      className="relative bg-ivory-50 py-16 md:py-20 lg:py-24"
     >
       <div className="container-wide">
-        {/* Headline */}
-        <Reveal className="mb-20 md:mb-32">
-          <div className="max-w-4xl">
-            <p className="eyebrow mb-6">The Story</p>
 
-            <h2 className="font-serif text-display font-light text-charcoal-900 text-balance">
+        {/* Headline */}
+        <Reveal className="mb-10 md:mb-14 lg:mb-16">
+          <div className="max-w-4xl">
+            <p className="eyebrow mb-4">The Story</p>
+
+            <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-light leading-snug text-charcoal-900 text-balance">
               I am not just a storyteller.
               <br />
               <span className="italic text-earth-terracotta">
@@ -50,12 +58,12 @@ export default function StoryTimeline() {
               </span>
             </h2>
 
-            <div className="mt-8 h-px w-32 bg-earth-ochre/40" />
+            <div className="mt-6 h-px w-24 bg-earth-ochre/40" />
           </div>
         </Reveal>
 
         {/* Story timeline */}
-        <div className="space-y-20 md:space-y-32 lg:space-y-40">
+        <div className="space-y-12 md:space-y-16 lg:space-y-20">
           {visibleStoryPoints.map((point, i) => {
             const Icon = pointIcons[i] || User;
             const isEven = i % 2 === 0;
@@ -63,30 +71,33 @@ export default function StoryTimeline() {
             return (
               <Reveal key={point.year}>
                 <div
-                  className={`grid grid-cols-1 items-center gap-8 md:gap-12 lg:gap-20 ${
+                  className={`grid grid-cols-1 items-center gap-6 md:gap-10 lg:gap-12 ${
                     isEven
                       ? 'lg:grid-cols-[1fr_1.2fr]'
                       : 'lg:grid-cols-[1.2fr_1fr]'
                   }`}
                 >
+
                   {/* Image / Portrait */}
                   <div className={isEven ? '' : 'lg:order-2'}>
-                    <div className="group relative overflow-hidden">
+                    <div className="group relative mx-auto max-w-[440px] overflow-hidden">
                       <Portrait
-                        label={point.title}
-                        sublabel={point.year}
-                        icon={Icon}
-                        aspect="landscape"
-                        dark={i % 3 === 0}
-                        className="transition-transform duration-700 group-hover:scale-[1.02]"
-                      />
+  label={point.title}
+  sublabel={point.year}
+  icon={Icon}
+  aspect="landscape"
+  dark={i % 3 === 0}
+  image={storyImages[i]}
+  className="transition-transform duration-700 group-hover:scale-[1.02]"
+/>
                     </div>
                   </div>
 
                   {/* Text */}
                   <div className={isEven ? '' : 'lg:order-1'}>
+
                     {/* Year tag */}
-                    <div className="mb-4 flex items-center gap-4">
+                    <div className="mb-3 flex items-center gap-4">
                       <span className="text-xs font-medium uppercase tracking-[0.3em] text-earth-ochre">
                         {point.year}
                       </span>
@@ -99,12 +110,12 @@ export default function StoryTimeline() {
                     </div>
 
                     {/* Title */}
-                    <h3 className="mb-4 font-serif text-3xl font-light text-charcoal-900 md:text-4xl">
+                    <h3 className="mb-3 font-serif text-2xl font-light text-charcoal-900 md:text-3xl">
                       {point.title}
                     </h3>
 
                     {/* Text */}
-                    <p className="max-w-md font-serif text-lg leading-relaxed text-charcoal-500 md:text-xl text-pretty">
+                    <p className="max-w-lg font-serif text-base leading-relaxed text-charcoal-500 md:text-lg text-pretty">
                       {point.text}
                     </p>
                   </div>
@@ -116,11 +127,12 @@ export default function StoryTimeline() {
 
         {/* Read More / Read Less */}
         {storyPoints.length > 3 && (
-          <Reveal className="mt-20 md:mt-28" delay={1}>
+          <Reveal className="mt-12 md:mt-16" delay={1}>
             <div className="flex justify-center">
               <button
                 type="button"
                 onClick={() => setShowMore(!showMore)}
+                aria-expanded={showMore}
                 className="group inline-flex items-center gap-4 border-b border-earth-ochre/60 pb-3 text-xs font-medium uppercase tracking-[0.3em] text-charcoal-900 transition-colors duration-300 hover:border-earth-terracotta hover:text-earth-terracotta"
               >
                 <span>
@@ -142,9 +154,9 @@ export default function StoryTimeline() {
         )}
 
         {/* Closing statement */}
-        <Reveal className="mt-24 md:mt-32 lg:mt-40" delay={2}>
-          <div className="border-t border-charcoal-200 pt-16 text-center">
-            <p className="font-serif text-4xl font-light italic text-charcoal-900 md:text-5xl lg:text-6xl text-balance">
+        <Reveal className="mt-16 md:mt-20 lg:mt-24" delay={2}>
+          <div className="border-t border-charcoal-200 pt-10 text-center">
+            <p className="font-serif text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-light italic leading-snug text-charcoal-900 text-balance">
               If I can rise,
               <br />
               <span className="text-earth-terracotta">
@@ -153,6 +165,7 @@ export default function StoryTimeline() {
             </p>
           </div>
         </Reveal>
+
       </div>
     </section>
   );
