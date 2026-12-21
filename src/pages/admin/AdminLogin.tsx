@@ -86,10 +86,7 @@ const navigate = useNavigate();
   }
 };
 
-  if (!import.meta.env.DEV) {
-    return null;
-  }
-
+  
   return (
     <div className="flex min-h-screen items-center justify-center bg-charcoal-900 px-5 py-12">
 

@@ -71,9 +71,7 @@ const handleLogout = async () => {
   }
 };
 
-  if (!import.meta.env.DEV) {
-    return null;
-  }
+
 
   return (
     <div className="min-h-screen bg-ivory-100 text-charcoal-900">
