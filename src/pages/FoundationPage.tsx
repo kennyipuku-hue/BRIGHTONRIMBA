@@ -171,6 +171,14 @@ const handleStorySubmit = (
                 Share Your Story
                 <ArrowRight className="h-4 w-4" />
               </a>
+              <button
+  type="button"
+  onClick={() => setIsPartnershipOpen(true)}
+  className="inline-flex items-center justify-center gap-3 bg-earth-ochre px-8 py-4 text-xs font-medium uppercase tracking-[0.2em] text-charcoal-900 transition-all duration-300 hover:bg-ivory-100"
+>
+  Become a Partner
+  <Handshake className="h-4 w-4" />
+</button>
 
             </div>
           </Reveal>

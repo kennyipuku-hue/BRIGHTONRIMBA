@@ -29,8 +29,10 @@ const storyImages = [
   '/story-beginnings.jpg',
   '/story-mother.jpg',
   '/story-breadwinner.jpg',
+  '/AnOrphan.jpg',
+  '/UniversitytheDropOut.jpg',
+  '/NewCountry.jpg',
 ];
-
 export default function StoryTimeline() {
   const [showMore, setShowMore] = useState(false);
 
@@ -66,35 +68,41 @@ export default function StoryTimeline() {
         <div className="space-y-12 md:space-y-16 lg:space-y-20">
           {visibleStoryPoints.map((point, i) => {
             const Icon = pointIcons[i] || User;
-            const isEven = i % 2 === 0;
+const isEven = i % 2 === 0;
+const hasImage = Boolean(storyImages[i]);
 
             return (
               <Reveal key={point.year}>
                 <div
-                  className={`grid grid-cols-1 items-center gap-6 md:gap-10 lg:gap-12 ${
-                    isEven
-                      ? 'lg:grid-cols-[1fr_1.2fr]'
-                      : 'lg:grid-cols-[1.2fr_1fr]'
-                  }`}
-                >
+  className={`grid grid-cols-1 items-center gap-6 md:gap-10 lg:gap-12 ${
+    hasImage
+      ? isEven
+        ? 'lg:grid-cols-[1fr_1.2fr]'
+        : 'lg:grid-cols-[1.2fr_1fr]'
+      : 'mx-auto w-full max-w-3xl'
+  }`}
+>
 
                   {/* Image / Portrait */}
-                  <div className={isEven ? '' : 'lg:order-2'}>
-                    <div className="group relative mx-auto max-w-[440px] overflow-hidden">
-                      <Portrait
+{hasImage && (
+  <div className={isEven ? '' : 'lg:order-2'}>
+    <div className="group relative mx-auto max-w-[440px] overflow-hidden">
+      <Portrait
   label={point.title}
   sublabel={point.year}
   icon={Icon}
   aspect="landscape"
   dark={i % 3 === 0}
   image={storyImages[i]}
+  cleanImage={true}
   className="transition-transform duration-700 group-hover:scale-[1.02]"
 />
-                    </div>
-                  </div>
+    </div>
+  </div>
+)}
 
                   {/* Text */}
-                  <div className={isEven ? '' : 'lg:order-1'}>
+                  <div className={hasImage && !isEven ? 'lg:order-1' : ''}>
 
                     {/* Year tag */}
                     <div className="mb-3 flex items-center gap-4">
@@ -115,7 +123,9 @@ export default function StoryTimeline() {
                     </h3>
 
                     {/* Text */}
-                    <p className="max-w-lg font-serif text-base leading-relaxed text-charcoal-500 md:text-lg text-pretty">
+                    <p className={`font-serif text-base leading-relaxed text-charcoal-500 md:text-lg text-pretty ${
+  hasImage ? 'max-w-lg' : 'max-w-3xl'
+}`}>
                       {point.text}
                     </p>
                   </div>

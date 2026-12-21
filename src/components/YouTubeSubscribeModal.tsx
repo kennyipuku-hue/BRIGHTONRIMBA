@@ -53,8 +53,12 @@ export default function YouTubeSubscribeModal() {
   }, [isOpen]);
 
   const closeModal = () => {
-    setIsOpen(false);
-  };
+  setIsOpen(false);
+
+  window.dispatchEvent(
+    new Event('brighton-popup-closed')
+  );
+};
 
   if (!isOpen) return null;
 
@@ -92,17 +96,21 @@ export default function YouTubeSubscribeModal() {
         <div className="relative z-10 grid grid-cols-1 items-center gap-8 md:grid-cols-[0.85fr_1.4fr] md:gap-12">
 
           {/* Podcast photograph */}
-          <div className="mx-auto w-full max-w-[280px] md:max-w-none">
-            <img
-  src="/podcast-cover.jpeg"
-  alt="The Orphan's Masterclass Podcast"
-  className="aspect-[4/3] w-full rounded-lg border border-earth-ochre/30 object-cover object-[80%_center] shadow-xl md:aspect-[3/4]"
-/>
+<div className="mx-auto w-full max-w-[280px] md:max-w-[340px]">
 
-            <p className="mt-4 text-center text-xs uppercase tracking-[0.3em] text-accent">
-              Brighton Rimba
-            </p>
-          </div>
+  <div className="relative w-full overflow-hidden rounded-xl">
+    <img
+      src="/backgrouppod.png"
+      alt="The Orphan's Masterclass Podcast"
+      className="block h-auto w-full object-contain"
+    />
+  </div>
+
+  <p className="mt-4 text-center text-xs uppercase tracking-[0.3em] text-accent">
+    Brighton Rimba
+  </p>
+
+</div>
 
           {/* Promotional content */}
           <div className="text-center">

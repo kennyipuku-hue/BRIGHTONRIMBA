@@ -1,10 +1,85 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import BookingModal from '@/components/BookingModal';
+import PartnershipModal from '@/components/PartnershipModal';
 import { ArrowDown, Headphones } from 'lucide-react';
 import { heroRoles } from '@/data/content';
 
+const heroQuotes = [
+  "No amount of humble beginnings can stop you from becoming all you were created to be.",
+
+  "I'm not just a motivational speaker. I'm a chemical engineer who understands transformation, a pastor who understands the soul, and an orphan who understands the bottom.",
+];
+
 export default function Hero() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [isPartnershipOpen, setIsPartnershipOpen] = useState(false);
+
+  const [animationReady, setAnimationReady] = useState(false);
+const [quoteIndex, setQuoteIndex] = useState(0);
+const [displayedText, setDisplayedText] = useState('');
+
+useEffect(() => {
+  const startAnimation = () => {
+    setAnimationReady(true);
+  };
+
+  window.addEventListener(
+    'brighton-popup-closed',
+    startAnimation
+  );
+
+  try {
+    if (
+      localStorage.getItem('brighton-youtube-popup-seen') &&
+      !document.querySelector('dialog[open]')
+    ) {
+      startAnimation();
+    }
+  } catch {
+    // Wait for the popup to close.
+  }
+
+  return () => {
+    window.removeEventListener(
+      'brighton-popup-closed',
+      startAnimation
+    );
+  };
+}, []);
+
+useEffect(() => {
+  if (!animationReady) return;
+
+  const currentQuote = heroQuotes[quoteIndex];
+
+  const reducedMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+
+  if (reducedMotion) {
+    setDisplayedText(currentQuote);
+    return;
+  }
+
+  let timer: number;
+
+  if (displayedText.length < currentQuote.length) {
+    timer = window.setTimeout(() => {
+      setDisplayedText(
+        currentQuote.slice(0, displayedText.length + 1)
+      );
+    }, 40);
+  } else {
+    timer = window.setTimeout(() => {
+      setDisplayedText('');
+      setQuoteIndex(
+        (previous) => (previous + 1) % heroQuotes.length
+      );
+    }, 6000);
+  }
+
+  return () => window.clearTimeout(timer);
+}, [animationReady, quoteIndex, displayedText]);
 
   return (
 
@@ -65,31 +140,70 @@ export default function Hero() {
           style={{ opacity: 0, animationDelay: '1s' }}
         />
 
-        {/* Main statement */}
-        <p
-          className="animate-fade-up mt-8 max-w-2xl font-serif text-xl italic leading-relaxed text-ivory-200 md:text-2xl text-pretty"
-          style={{ animationDelay: '1.1s', opacity: 0 }}
-        >
-          "No amount of humble beginnings can stop you from becoming all you
-          were created to be."
-        </p>
+        {/* Animated main statement */}
+<div className="relative mt-8 w-full max-w-2xl font-serif text-xl italic leading-relaxed text-ivory-200 md:text-2xl">
+
+  {/* Reserve space to prevent buttons from jumping */}
+  <p
+    aria-hidden="true"
+    className="invisible text-center"
+  >
+    "{heroQuotes[1]}"
+  </p>
+
+  {/* Animated quote */}
+  <p
+    aria-hidden="true"
+    className="absolute inset-0 text-center"
+  >
+    {animationReady && (
+      <>
+        “{displayedText}
+        {displayedText.length === heroQuotes[quoteIndex].length
+          ? '”'
+          : ''}
+
+        <span className="ml-1 inline-block animate-pulse text-accent motion-reduce:hidden">
+          |
+        </span>
+      </>
+    )}
+  </p>
+
+  <span className="sr-only">
+    {heroQuotes[quoteIndex]}
+  </span>
+
+</div>
 
         {/* CTAs */}
-        <div
-          className="animate-fade-up mt-12 flex flex-col gap-4 sm:flex-row"
-          style={{ animationDelay: '1.3s', opacity: 0 }}
-        >
-          <a href="#story" className="btn-primary bg-ivory-100 text-charcoal-900 hover:bg-accent">
-            My Story
-          </a>
-          <button
-  type="button"
-  onClick={() => setIsBookingOpen(true)}
-  className="btn-light"
+<div
+  className="animate-fade-up mt-12 flex flex-col flex-wrap gap-4 sm:flex-row"
+  style={{ animationDelay: '1.3s', opacity: 0 }}
 >
-  Book Brighton
-</button>
-        </div>
+  <a
+    href="#story"
+    className="btn-primary bg-ivory-100 text-charcoal-900 hover:bg-accent"
+  >
+    My Story
+  </a>
+
+  <button
+    type="button"
+    onClick={() => setIsBookingOpen(true)}
+    className="btn-light"
+  >
+    Book Brighton
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setIsPartnershipOpen(true)}
+    className="btn-primary bg-earth-ochre text-charcoal-900 hover:bg-ivory-100"
+  >
+    Become a Partner
+  </button>
+</div>
       </div>
 
       {/* Scroll indicator */}
@@ -117,6 +231,10 @@ export default function Hero() {
         isOpen={isBookingOpen}
         onClose={() => setIsBookingOpen(false)}
       />
+      <PartnershipModal
+  isOpen={isPartnershipOpen}
+  onClose={() => setIsPartnershipOpen(false)}
+/>
     </section>
   );
 }
