@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import Reveal from '@/components/Reveal';
 import { ArrowRight, Check, AlertCircle } from 'lucide-react';
 
@@ -10,15 +11,14 @@ export default function NewsletterSection() {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isDevelopment = import.meta.env.DEV;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!isDevelopment || isSubmitting) {
-      return;
-    }
+    if (isSubmitting) {
+  return;
+}
 
     if (!firstName.trim()) {
       setError('Please enter your first name.');
@@ -40,12 +40,25 @@ export default function NewsletterSection() {
     setIsSubmitting(true);
 
     try {
-      // Development simulation.
-      // MailerLite integration will be connected later.
+     const { error: subscriptionError } = await supabase
+  .from('newsletter_subscribers')
+  .insert({
+    first_name: firstName.trim(),
+    email: email.trim().toLowerCase(),
+    consent: true,
+  });
 
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 800);
-      });
+if (subscriptionError) {
+  if (subscriptionError.code === '23505') {
+    setSubmitted(true);
+    setFirstName('');
+    setEmail('');
+    setConsent(false);
+    return;
+  }
+
+  throw subscriptionError;
+}
 
       setSubmitted(true);
       setFirstName('');
@@ -113,13 +126,13 @@ export default function NewsletterSection() {
               </div>
 
               <p className="font-serif text-xl text-charcoal-900">
-                Test subscription successful.
+                Thank you for joining our community.
               </p>
 
               <p className="text-sm text-charcoal-500">
-                This is a development preview.
-                No subscriber information has been saved
-                or sent.
+                Your subscription request has been received.
+Thank you for your interest in Brighton's stories,
+podcast updates and announcements.
               </p>
 
               <button
@@ -127,7 +140,7 @@ export default function NewsletterSection() {
                 onClick={() => setSubmitted(false)}
                 className="mt-2 text-sm font-medium text-earth-ochre"
               >
-                Test another subscription
+                Back to newsletter
               </button>
 
             </div>
@@ -141,7 +154,7 @@ export default function NewsletterSection() {
             >
 
               <fieldset
-                disabled={!isDevelopment || isSubmitting}
+                disabled={isSubmitting}
                 className="space-y-5 disabled:opacity-60"
               >
 
@@ -218,26 +231,14 @@ export default function NewsletterSection() {
                   type="submit"
                   className="btn-primary w-full justify-center whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {!isDevelopment
-                    ? 'Subscriptions Opening Soon'
-                    : isSubmitting
-                      ? 'Submitting...'
-                      : 'Subscribe to the Newsletter'}
+                  {isSubmitting
+  ? 'Subscribing...'
+  : 'Subscribe to the Newsletter'}
 
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
               </fieldset>
-
-              {isDevelopment && (
-
-                <p className="mt-4 text-xs italic text-charcoal-400">
-                  Development preview — use fictional
-                  information only. Newsletter integration
-                  is pending.
-                </p>
-
-              )}
 
             </form>
 
