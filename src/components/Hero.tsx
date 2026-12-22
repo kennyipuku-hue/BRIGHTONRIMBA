@@ -90,7 +90,7 @@ useEffect(() => {
       {/* Background image */}
 <div className="absolute inset-0">
   <img
-    src="/brighton-hero.png"
+    src="/newback.png"
     alt="Brighton Rimba — From humble beginnings to purpose"
     className="h-full w-full object-cover object-[75%_center] lg:object-center"
     fetchPriority="high"
@@ -119,7 +119,7 @@ useEffect(() => {
         </div>
 
         {/* Name */}
-        <h1 className="font-serif font-light text-ivory-50 text-hero leading-[0.9] tracking-tight">
+        <h1 className="font-serif font-light text-ivory-50 text-[clamp(3rem,7.5vw,7rem)] leading-[0.95] tracking-tight">
           <span
             className="block animate-fade-up"
             style={{ animationDelay: '0.5s', opacity: 0 }}
