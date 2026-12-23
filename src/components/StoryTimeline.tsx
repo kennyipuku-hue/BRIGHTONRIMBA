@@ -27,9 +27,9 @@ const pointIcons = [
 
 const storyImages = [
   '/story-beginnings.jpg',
-  '/story-mother.jpg',
+  '/newpic1.jpeg',
   '/story-breadwinner.jpg',
-  '/AnOrphan.jpg',
+  '/newpic2.jpeg',
   '/UniversitytheDropOut.jpg',
   '/NewCountry.jpg',
 ];

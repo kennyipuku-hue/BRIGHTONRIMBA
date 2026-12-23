@@ -36,14 +36,18 @@ export default function Portrait({
           : 'bg-charcoal-100 border border-charcoal-200'
       } ${className}`}
     >
-      {image && (
-        <img
-          src={image}
-          alt={label}
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
-      )}
-
+      <img
+  src={image}
+  alt={label}
+  className={`absolute inset-0 h-full w-full object-cover ${
+    image === '/newpic1.jpeg'
+      ? 'object-top'
+      : image === '/newpic2.jpeg'
+        ? 'object-[center_15%]'
+        : 'object-center'
+  }`}
+  loading="lazy"
+/>
       {/* Decorative effects */}
       {(!cleanImage || !image) && (
         <>
