@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import Reveal from '@/components/Reveal';
 import PartnershipModal from '@/components/PartnershipModal';
 
@@ -28,6 +29,7 @@ export default function FoundationPage() {
     email: '',
     country: '',
     story: '',
+    adultConfirmed: false,
     consent: false,
   });
 
@@ -49,17 +51,17 @@ export default function FoundationPage() {
   setStoryStatus('idle');
 };
 const validateStoryForm = (): boolean => {
-  if (!storyForm.name.trim()) {
+  if (!storyForm.name.trim() || storyForm.name.trim().length > 150) {
     setStoryError('Please enter your full name.');
     return false;
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(storyForm.email.trim())) {
+  if (storyForm.email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(storyForm.email.trim())) {
     setStoryError('Please enter a valid email address.');
     return false;
   }
 
-  if (!storyForm.country.trim()) {
+  if (!storyForm.country.trim() || storyForm.country.trim().length > 100) {
     setStoryError('Please enter your country.');
     return false;
   }
@@ -74,6 +76,11 @@ const validateStoryForm = (): boolean => {
     return false;
   }
 
+  if (!storyForm.adultConfirmed) {
+    setStoryError('Please confirm that you are 18 or older.');
+    return false;
+  }
+
   if (!storyForm.consent) {
     setStoryError('Please confirm your consent before continuing.');
     return false;
@@ -84,31 +91,36 @@ const validateStoryForm = (): boolean => {
 };
 const storyTestingMode = import.meta.env.DEV;
 
-const handleStorySubmit = (
+const handleStorySubmit = async (
   event: React.FormEvent<HTMLFormElement>
 ) => {
   event.preventDefault();
-
-  if (!storyTestingMode) {
-    return;
-  }
-
+  if (!storyTestingMode || storyStatus === 'submitting') return;
   if (!validateStoryForm()) {
     setStoryStatus('error');
     return;
   }
-
-  setStoryStatus('success');
+  setStoryStatus('submitting');
   setStoryError('');
-
-  setStoryForm({
-    name: '',
-    email: '',
-    country: '',
-    story: '',
-    consent: false,
-  });
+  try {
+    const { error } = await supabase.from('story_submissions').insert({
+      full_name: storyForm.name.trim(),
+      email: storyForm.email.trim().toLowerCase(),
+      country: storyForm.country.trim(),
+      story: storyForm.story.trim(),
+      adult_confirmed: storyForm.adultConfirmed,
+      contact_consent: storyForm.consent,
+      privacy_notice_version: '2026-12-21-v1',
+    });
+    if (error) throw error;
+    setStoryForm({ name: '', email: '', country: '', story: '', adultConfirmed: false, consent: false });
+    setStoryStatus('success');
+  } catch {
+    setStoryStatus('error');
+    setStoryError('We could not submit your story. Please try again later.');
+  }
 };
+
   return (
     
     <>
@@ -1046,7 +1058,7 @@ const handleStorySubmit = (
 noValidate
                 >
 
-                  <fieldset disabled={!storyTestingMode}className="space-y-6">
+                  <fieldset disabled={!storyTestingMode || storyStatus === 'submitting'} className="space-y-6">
 
                     {/* Full Name */}
                     <div>
@@ -1060,6 +1072,7 @@ noValidate
                       <input
                         id="story-name"
                         name="name"
+                        maxLength={150}
                         value={storyForm.name}
 onChange={(event) => handleStoryChange('name', event.target.value)}
                         type="text"
@@ -1082,6 +1095,7 @@ onChange={(event) => handleStoryChange('name', event.target.value)}
                       <input
                         id="story-email"
                         name="email"
+                        maxLength={254}
                         value={storyForm.email}
                         onChange={(event) => handleStoryChange('email', event.target.value)}
                         type="email"
@@ -1104,6 +1118,7 @@ onChange={(event) => handleStoryChange('name', event.target.value)}
                       <input
                         id="story-country"
                         name="country"
+                        maxLength={100}
                         value={storyForm.country}
 onChange={(event) => handleStoryChange('country', event.target.value)}
                         type="text"
@@ -1146,6 +1161,16 @@ onChange={(event) => handleStoryChange('story', event.target.value)}
                       </p>
                     </div>
 
+                    {/* Adult confirmation */}
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input type="checkbox" name="adultConfirmed"
+                        checked={storyForm.adultConfirmed}
+                        onChange={(event) => handleStoryChange('adultConfirmed', event.target.checked)}
+                        required className="mt-1 h-4 w-4 shrink-0 accent-earth-terracotta" />
+                      <span className="text-sm leading-relaxed text-charcoal-600">
+                        I confirm that I am 18 years of age or older.
+                      </span>
+                    </label>
                     {/* Consent */}
                     <label className="flex cursor-pointer items-start gap-3">
 
@@ -1159,11 +1184,7 @@ onChange={(event) => handleStoryChange('consent', event.target.checked)}
                       />
 
                       <span className="text-sm leading-relaxed text-charcoal-600">
-                        I agree that The Orphan's Masterclass
-                        may contact me about my story.
-                        I understand nothing will be published
-                        without my approval. If I am under 18,
-                        my parent or guardian has agreed to this.
+                        I agree that The Brighton Rimba Foundation may contact me about my story. I understand that submitting my story does not grant permission to publish it.
                       </span>
 
                     </label>
@@ -1172,7 +1193,7 @@ onChange={(event) => handleStoryChange('consent', event.target.checked)}
 {storyTestingMode && (
   <p className="text-sm text-charcoal-900/60">
     Development testing only. Please use fictional
-    information. Nothing will be submitted or stored.
+    information. Test submissions are saved in the database.
   </p>
 )}
 
@@ -1190,18 +1211,17 @@ onChange={(event) => handleStoryChange('consent', event.target.checked)}
     role="status"
     className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
   >
-    Test successful! Your form passed validation.
-    No information was submitted or stored.
+    Thank you. Your story has been received for private review. Nothing will be published without your separate approval.
   </div>
 )}
                  {/* Submit Button */}
 <button
   type="submit"
-  disabled={!storyTestingMode}
+  disabled={!storyTestingMode || storyStatus === 'submitting'}
   className="flex w-full items-center justify-center gap-3 bg-charcoal-900 px-8 py-4 text-xs font-medium uppercase tracking-[0.2em] text-ivory-100 disabled:cursor-not-allowed disabled:opacity-60"
 >
   {storyTestingMode
-    ? 'Test Submission'
+    ? (storyStatus === 'submitting' ? 'Submitting Your Story...' : 'Submit Your Story')
     : 'Submissions Opening Soon'}
 
   <ArrowRight className="h-4 w-4" />

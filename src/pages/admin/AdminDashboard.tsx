@@ -6,6 +6,7 @@ import PartnershipManagement from '@/pages/admin/PartnershipManagement';
 import BookingManagement from '@/pages/admin/BookingManagement';
 import EpisodeManagement from '@/pages/admin/EpisodeManagement';
 import SettingsManagement from '@/pages/admin/SettingsManagement';
+import SubscriberManagement from '@/pages/admin/SubscriberManagement';
 import {
   LayoutDashboard,
   BookOpen,
@@ -195,7 +196,7 @@ const handleLogout = async () => {
               </p>
 
               <p className="text-xs text-charcoal-900/50">
-                Demo Administrator
+                Administrator
               </p>
             </div>
 
@@ -208,11 +209,12 @@ const handleLogout = async () => {
         {/* Dashboard Content */}
         <main className="p-5 sm:p-8">
 
-          {/* Development Notice */}
-          <div className="mb-6 border border-earth-ochre/40 bg-earth-ochre/10 p-4 text-sm">
-            Development preview — all statistics and
-            records are fictional. No database is connected.
-          </div>
+          {activeTab === 'Overview' && (
+  <div className="mb-6 border border-earth-ochre/40 bg-earth-ochre/10 p-4 text-sm">
+    Overview statistics and recent activity currently display
+    sample data. Connected management modules display database records.
+  </div>
+)}
 
           {activeTab === 'Overview' ? (
             <>
@@ -292,6 +294,8 @@ const handleLogout = async () => {
   <BookingManagement />
 ) : activeTab === 'Episodes' ? (
   <EpisodeManagement />
+) : activeTab === 'Subscribers' ? (
+  <SubscriberManagement />
 ) : activeTab === 'Settings' ? (
   <SettingsManagement />
 ) : (

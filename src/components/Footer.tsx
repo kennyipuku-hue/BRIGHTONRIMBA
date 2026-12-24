@@ -1,9 +1,10 @@
 
 import { navLinks, socialLinks } from '@/data/content';
+import { Phone, Mail } from 'lucide-react';
 
 const footerLinks = [
   ...navLinks,
-  { label: 'Contact', href: '#contact' },
+  { label: 'Contact', href: '#footer-contact' },
 ];
 
 export default function Footer() {
@@ -14,12 +15,13 @@ export default function Footer() {
       <div className="h-px w-full bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
 
       <div className="container-wide py-12 md:py-16">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-[1.5fr_1fr_1fr] md:gap-12 lg:gap-16">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.9fr_0.9fr_1.4fr] lg:gap-10">
 
           {/* Brand */}
           <div>
             <div className="font-serif text-2xl font-medium text-ivory-50">
               <span className="block leading-none">BRIGHTON</span>
+
               <span className="block text-xs font-sans font-light uppercase tracking-[0.4em] leading-none mt-1 text-accent">
                 RIMBA
               </span>
@@ -86,6 +88,45 @@ export default function Footer() {
                   </li>
                 );
               })}
+            </ul>
+          </div>
+
+          {/* Contact */}
+          <div id="footer-contact" className="min-w-0 scroll-mt-24">
+            <p className="mb-5 text-xs font-medium uppercase tracking-[0.2em] text-accent">
+              Contact
+            </p>
+
+            <ul className="space-y-4">
+              <li>
+                <a
+                  href="tel:+27615442415"
+                  className="group flex items-center gap-3 text-sm text-charcoal-300 transition-colors duration-300 hover:text-ivory-100"
+                >
+                  <Phone
+                    className="h-4 w-4 shrink-0 text-accent"
+                    strokeWidth={1.5}
+                  />
+
+                  <span>+27 61 544 2415</span>
+                </a>
+              </li>
+
+              <li>
+                <a
+                  href="mailto:Bookings@brightonrimba.com"
+                  className="group flex items-start gap-3 text-sm text-charcoal-300 transition-colors duration-300 hover:text-ivory-100"
+                >
+                  <Mail
+                    className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                    strokeWidth={1.5}
+                  />
+
+                  <span className="min-w-0 break-words">
+                    Bookings@brightonrimba.com
+                  </span>
+                </a>
+              </li>
             </ul>
           </div>
 
